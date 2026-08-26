@@ -1269,7 +1269,7 @@ Figure&nbsp;30.1: The interdependent capability system of <span class="citation"
 </section><section id="sec-koyck" class="level3" data-number="30.3.2"><h3 data-number="30.3.2" class="anchored" data-anchor-id="sec-koyck">
 <span class="header-section-number">30.3.2</span> Stock Variables and the Koyck Transformation</h3>
 <p>Marketing and innovation investments do not affect sales only in the year they are incurred; their effect decays geometrically over time. The standard device for turning a flow of expenditure into a <em>stock</em> is the Koyck geometric-lag transformation <span class="citation" data-cites="koyck1954distributed">(<a href="#ref-koyck1954distributed" role="doc-biblioref">Koyck 1954</a>)</span>. For an expenditure flow <span class="math inline">\(x_t\)</span> and a retention rate <span class="math inline">\(\lambda \in (0,1)\)</span>, the stock is</p>
-<p><span id="eq-koyck"><span class="math display">\[
+<p><span id="eq-23-koyck"><span class="math display">\[
 \text{Stock}_t = \sum_{j=0}^{t-1} \lambda^{j} \, x_{t-j},
 \tag{30.11}\]</span></span></p>
 <p>so that each past dollar contributes <span class="math inline">\(\lambda^j\)</span> of its original force after <span class="math inline">\(j\)</span> years. The advertising-stock literature anchors <span class="math inline">\(\lambda\)</span> empirically: weights of 0.4 <span class="citation" data-cites="peles1971">(<a href="#ref-peles1971" role="doc-biblioref">Peles 1971</a>)</span> and 0.5 <span class="citation" data-cites="wang2017">(<a href="#ref-wang2017" role="doc-biblioref">Z. Wang and Kim 2017</a>)</span> are standard for advertising stock, and <span class="citation" data-cites="dutta2005">Dutta, Narasimhan, and Rajiv (<a href="#ref-dutta2005" role="doc-biblioref">2005</a>)</span> use a weight of 0.5 for marketing expenditure and 0.4 for R&amp;D expenditure (their p.&nbsp;281). The choice of <span class="math inline">\(\lambda\)</span> is consequential—too high a retention rate over-credits ancient spending—and should be defended against the estimated carryover in the relevant category rather than imposed by habit.</p>
@@ -1587,7 +1587,7 @@ u_{it}]\)</span> following Jondrow and others. For a <em>production</em> frontie
 </div>
 </section><section id="sec-build-stocks" class="level4" data-number="30.3.5.4"><h4 data-number="30.3.5.4" class="anchored" data-anchor-id="sec-build-stocks">
 <span class="header-section-number">30.3.5.4</span> Building the input stocks</h4>
-<p>The final construction step applies the Koyck transformation of <a href="#eq-koyck" class="quarto-xref">Equation&nbsp;<span>30.11</span></a> (with <span class="math inline">\(\lambda = 0.4\)</span>) to each investment flow, producing the patent, technology, marketing, advertising, installed-base, and R&amp;D stocks, and imputes the cost-of-capital and labor-cost inputs from industry–year means where firm-level values are missing. The cost of capital is proxied by interest expense over current debt (<span class="math inline">\(\text{xint}/\text{dlc}\)</span>) and labor cost by per-employee staff expense (<span class="math inline">\(\text{xlr}/\text{emp}\)</span>); both are filled hierarchically from four-digit down to one-digit SIC industry averages so that no firm-year is dropped for a single missing input.</p>
+<p>The final construction step applies the Koyck transformation of <a href="#eq-23-koyck" class="quarto-xref">Equation&nbsp;<span>30.11</span></a> (with <span class="math inline">\(\lambda = 0.4\)</span>) to each investment flow, producing the patent, technology, marketing, advertising, installed-base, and R&amp;D stocks, and imputes the cost-of-capital and labor-cost inputs from industry–year means where firm-level values are missing. The cost of capital is proxied by interest expense over current debt (<span class="math inline">\(\text{xint}/\text{dlc}\)</span>) and labor cost by per-employee staff expense (<span class="math inline">\(\text{xlr}/\text{emp}\)</span>); both are filled hierarchically from four-digit down to one-digit SIC industry averages so that no firm-year is dropped for a single missing input.</p>
 <div class="cell" data-layout-align="center">
 <details class="code-fold"><summary>Code</summary><div class="sourceCode" id="cb15"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">lambda</span> <span class="op">&lt;-</span> <span class="fl">0.4</span></span>
 <span></span>
@@ -1624,7 +1624,7 @@ u_{it}]\)</span> following Jondrow and others. For a <em>production</em> frontie
 <span>  <span class="fu">impute_grp</span><span class="op">(</span><span class="va">sic</span>, <span class="va">year</span><span class="op">)</span>  <span class="op">|&gt;</span> <span class="fu">impute_grp</span><span class="op">(</span><span class="va">sic3</span>, <span class="va">year</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">impute_grp</span><span class="op">(</span><span class="va">sic2</span>, <span class="va">year</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu">impute_grp</span><span class="op">(</span><span class="va">sic1</span>, <span class="va">year</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Koyck geometric-lag stocks (equation @eq-koyck) for each investment flow.</span></span>
+<span><span class="co"># Koyck geometric-lag stocks (equation @eq-23-koyck) for each investment flow.</span></span>
 <span><span class="va">koyck_stock</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">lambda</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html">map_dbl</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html">seq_along</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>, <span class="op">~</span> <span class="op">{</span></span>
 <span>    <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/all.html">all</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html">is.na</a></span><span class="op">(</span><span class="va">x</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="va">.x</span><span class="op">]</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="cn">NA_real_</span></span>
@@ -3122,7 +3122,7 @@ Xiong, Guiyang, and Sundar Bharadwaj. 2013. <span>“Asymmetric Roles of Adverti
 <span id="cb29-568"><a href="#cb29-568" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-569"><a href="#cb29-569" aria-hidden="true" tabindex="-1"></a>$$</span>
 <span id="cb29-570"><a href="#cb29-570" aria-hidden="true" tabindex="-1"></a>\text{Stock}_t = \sum_{j=0}^{t-1} \lambda^{j} \, x_{t-j},</span>
-<span id="cb29-571"><a href="#cb29-571" aria-hidden="true" tabindex="-1"></a>$$ {#eq-koyck}</span>
+<span id="cb29-571"><a href="#cb29-571" aria-hidden="true" tabindex="-1"></a>$$ {#eq-23-koyck}</span>
 <span id="cb29-572"><a href="#cb29-572" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-573"><a href="#cb29-573" aria-hidden="true" tabindex="-1"></a>so that each past dollar contributes $\lambda^j$ of its original force after $j$</span>
 <span id="cb29-574"><a href="#cb29-574" aria-hidden="true" tabindex="-1"></a>years. The advertising-stock literature anchors $\lambda$ empirically: weights of</span>
@@ -3533,7 +3533,7 @@ Xiong, Guiyang, and Sundar Bharadwaj. 2013. <span>“Asymmetric Roles of Adverti
 <span id="cb29-1005"><a href="#cb29-1005" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb29-1006"><a href="#cb29-1006" aria-hidden="true" tabindex="-1"></a><span class="fu">#### Building the input stocks {#sec-build-stocks}</span></span>
 <span id="cb29-1007"><a href="#cb29-1007" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-1008"><a href="#cb29-1008" aria-hidden="true" tabindex="-1"></a>The final construction step applies the Koyck transformation of @eq-koyck (with</span>
+<span id="cb29-1008"><a href="#cb29-1008" aria-hidden="true" tabindex="-1"></a>The final construction step applies the Koyck transformation of @eq-23-koyck (with</span>
 <span id="cb29-1009"><a href="#cb29-1009" aria-hidden="true" tabindex="-1"></a>$\lambda = 0.4$) to each investment flow, producing the patent, technology,</span>
 <span id="cb29-1010"><a href="#cb29-1010" aria-hidden="true" tabindex="-1"></a>marketing, advertising, installed-base, and R&amp;D stocks, and imputes the</span>
 <span id="cb29-1011"><a href="#cb29-1011" aria-hidden="true" tabindex="-1"></a>cost-of-capital and labor-cost inputs from industry–year means where firm-level</span>
@@ -3580,7 +3580,7 @@ Xiong, Guiyang, and Sundar Bharadwaj. 2013. <span>“Asymmetric Roles of Adverti
 <span id="cb29-1054"><a href="#cb29-1054" aria-hidden="true" tabindex="-1"></a>  <span class="fu">impute_grp</span>(sic, year)  <span class="sc">|&gt;</span> <span class="fu">impute_grp</span>(sic3, year) <span class="sc">|&gt;</span></span>
 <span id="cb29-1055"><a href="#cb29-1055" aria-hidden="true" tabindex="-1"></a>  <span class="fu">impute_grp</span>(sic2, year) <span class="sc">|&gt;</span> <span class="fu">impute_grp</span>(sic1, year)</span>
 <span id="cb29-1056"><a href="#cb29-1056" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-1057"><a href="#cb29-1057" aria-hidden="true" tabindex="-1"></a><span class="co"># Koyck geometric-lag stocks (equation @eq-koyck) for each investment flow.</span></span>
+<span id="cb29-1057"><a href="#cb29-1057" aria-hidden="true" tabindex="-1"></a><span class="co"># Koyck geometric-lag stocks (equation @eq-23-koyck) for each investment flow.</span></span>
 <span id="cb29-1058"><a href="#cb29-1058" aria-hidden="true" tabindex="-1"></a>koyck_stock <span class="ot">&lt;-</span> <span class="cf">function</span>(x, lambda) {</span>
 <span id="cb29-1059"><a href="#cb29-1059" aria-hidden="true" tabindex="-1"></a>  <span class="fu">map_dbl</span>(<span class="fu">seq_along</span>(x), <span class="sc">~</span> {</span>
 <span id="cb29-1060"><a href="#cb29-1060" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="fu">all</span>(<span class="fu">is.na</span>(x[<span class="dv">1</span><span class="sc">:</span>.x]))) <span class="cn">NA_real_</span></span>
