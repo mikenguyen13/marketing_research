@@ -4892,6 +4892,104 @@ than a disparity decomposition. The same structure fits a seller's photo on a
 marketplace listing, an accent in a sales call, or a brand cue on a minority-owned
 business.
 
+### A Fourth Reading: A Cause Fixed at Conception, Two Paths of Opposite Sign {#sec-causal-mediation-pgs}
+
+@sun2026usagedivide (described in @sec-aiml-usage-divide) put an employee's
+educational-attainment polygenic score in the $X$ slot. They model two serial
+three-link chains, one to monthly generative-AI logins and one to dialogue turns per
+login. The cognitive chain runs through formal education and perceived AI credibility.
+The metacognitive chain runs through strategic mindset and metaknowledge of where
+expertise lies. The design raises four craft issues that apply well beyond genetics.
+
+**Fixed at conception settles the order of $X$, not whether $X$ is exogenous.** No
+later behavior can change a person's genotype, so $X$ precedes everything else in the
+model. That alone does not make $X$ as good as randomly assigned. A polygenic score
+correlates with ancestry, and the authors control for it with ten genetic principal
+components. It also correlates with parents' genotypes, which shape the home
+environment, and a sample of unrelated adults cannot separate those channels. Designs
+that compare siblings use the random assignment of alleles within a family to get
+closer to random variation. The authors make the more modest claim, which matches what
+the design supports: they report associations and do not claim causal mediation.
+
+**The order of the mediator and the outcome is what is in doubt.** All three survey
+mediators were measured once, *after* the 21-month usage window they are meant to
+explain. Experience with the tool can build metaknowledge of what the tool does well,
+so in the primary analysis $M$ may be a consequence of $Y$. The authors' strongest
+response uses the order in which data arrive: they extend the logs past the survey
+date. In that later window the metaknowledge link holds and the credibility link loses
+significance. A model comparison of the proposed ordering against the reversed one,
+using AIC and BIC, is weaker evidence, as the authors themselves say. A better fit for
+one ordering of the same cross-section does not show which way the arrow points.
+
+**Opposite signs can cancel in the total.** The cognitive chain is negative and the
+metacognitive chain is positive, so the total association between $X$ and use is
+small. The direct path from the PGS to logins, net of both chains, is 0.17 (SE 0.15).
+The older rule that a mediation analysis requires a significant total effect first
+would have ended this study before it found either chain. @hayes2017 explains why that
+rule is wrong, and this paper is a clean example: a near-zero total effect can hide two
+real effects of opposite sign.
+
+**Products of coefficients need the right resampling unit.** Each indirect association
+is the product of three path coefficients. Two of the three links are person-level
+regressions, which have only 150 independent observations even though the data file has
+3,150 employee-month rows. The paper reports bias-corrected bootstrap intervals from
+5,000 resamples. It does not say whether the resampling unit was the employee or the
+employee-month row. The chunk below is our own check, not the authors' code. It takes
+the published path coefficients and their employee-clustered standard errors (Table 2
+of the manuscript), forms the products, and builds Monte Carlo intervals by drawing each
+coefficient from its sampling distribution.
+
+```{r mediation-pgs-products}
+# Published path estimates (cluster-robust SEs at the employee level), Table 2 of
+# Sun, Gong & Tan (in-press SSRN version). a: PGS -> first link, b: first -> second
+# link, c: second link -> use (logins: Poisson; turns: log(1 + turns/login), LMM).
+paths <- data.frame(
+  chain = c("Metacognitive", "Metacognitive", "Cognitive", "Cognitive"),
+  outcome = c("logins", "turns/login", "logins", "turns/login"),
+  a = c(0.13, 0.13, 0.11, 0.11),   se_a = c(0.06, 0.06, 0.05, 0.05),
+  b = c(0.38, 0.38, -0.27, -0.27), se_b = c(0.09, 0.09, 0.12, 0.12),
+  c = c(0.52, 0.10, 0.29, 0.07),   se_c = c(0.20, 0.03, 0.12, 0.03),
+  pub_est = c(0.027, 0.005, -0.008, -0.002),      # reported indirect effects
+  pub_lo  = c(0.015, 0.004, -0.014, -0.003),      # reported bias-corrected
+  pub_hi  = c(0.039, 0.007, -0.004, -0.001)       # bootstrap 95% CIs
+)
+
+set.seed(2709)
+R <- 200000
+mc <- t(apply(paths, 1, function(p) {
+  p <- as.numeric(p[c("a", "se_a", "b", "se_b", "c", "se_c")])
+  d <- rnorm(R, p[1], p[2]) * rnorm(R, p[3], p[4]) * rnorm(R, p[5], p[6])
+  quantile(d, c(0.025, 0.975))
+}))
+
+out <- data.frame(
+  chain = paths$chain, outcome = paths$outcome,
+  product = round(with(paths, a * b * c), 4),
+  reported = paths$pub_est,
+  reported_ci = sprintf("[%.3f, %.3f]", paths$pub_lo, paths$pub_hi),
+  mc_ci = sprintf("[%.4f, %.4f]", mc[, 1], mc[, 2])
+)
+knitr::kable(out, col.names = c("Chain", "Outcome", "a x b x c", "Reported",
+                                "Reported 95% CI", "Monte Carlo 95% CI"))
+```
+
+The products of the rounded coefficients match the reported point estimates up to
+rounding, so the arithmetic is reproducible. The intervals are not. The Monte Carlo
+intervals, which use the paper's own clustered standard errors, are 2.7 to 4 times as
+wide as the reported bootstrap intervals. Both metacognitive intervals
+still exclude zero, but only just. Both cognitive intervals reach slightly past zero.
+This check makes simplifying assumptions. It treats the three estimates as independent,
+and the distribution of a product is skewed, so Monte Carlo and bias-corrected
+bootstrap intervals need not agree exactly. A gap of this size, though, is what you
+would expect if the bootstrap had resampled employee-month rows instead of employees.
+Resampling rows repeats each person's single survey score about 21 times and
+understates the uncertainty in the person-level links. Read the reported intervals with
+that caveat until the resampling unit is confirmed. When you build a product-of-
+coefficients test on panel data, resample the units at which the mediators vary. A
+related issue is visible in Table 1 of the manuscript: correlations between person-level
+scores and monthly use are computed over all 3,150 rows, so their significance stars
+treat 21 copies of each person's genotype as independent observations.
+
 ### Sensitivity and the Mechanism-Off Contrast in Practice {#sec-causal-mediation-sim}
 
 The simulation below makes both points concrete. It generates a chain
