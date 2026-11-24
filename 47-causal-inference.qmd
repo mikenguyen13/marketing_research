@@ -2965,7 +2965,7 @@ model for a paper of one's own. @tbl-ci-radius-checks lists them.
 | Functional form | Median-split instrument with coarsened-exact and propensity-score matching; asinh; Poisson with a control function; weekly data | Same sign and significance throughout; median split 0.078, matched samples 0.078 and 0.089, asinh 0.087, weekly 0.105; Poisson estimates (1.780) are not comparable in size |
 | Correlated errors across funnel stages | Triangular control-function system, 100 cluster-bootstrap replications | Click elasticity unchanged at 0.078 |
 
-: Validity checks for the recommender-radius instrument, from the online appendix of @han2026mlbrs. The main text has not been read for this summary. {#tbl-ci-radius-checks}
+: Validity checks for the recommender-radius instrument, from the accepted manuscript and online appendix of @han2026mlbrs [@han2026mlbrswp]. {#tbl-ci-radius-checks}
 
 The outer rings carry the exclusion argument, and they work because the cutoff is known.
 The radius is centred on the user, not the restaurant. A rival 400–800 m away can
@@ -2989,11 +2989,24 @@ clicks and clicks move visits, the reduced form of the instrument on visits must
 product of the three stages. @eq-wald says a just-identified IV estimate is the reduced
 form divided by the first stage, so with this instrument alone a null reduced form
 implies a null visit effect. A visit-stage $F$ in the thousands, beside a click-stage
-$F$ of 316, suggests the fitted clicks carry variation beyond the instrument. One
-possibility is that they come from observed rather than instrumented exposure, which
-would let restaurant appeal back in. The appendix wording leaves this open, and the main
-text may settle it. Until it does, treat 0.078 as the identified result and 0.053 as
-less secure.
+$F$ of 316, suggests the fitted clicks carry variation beyond the instrument.
+
+The accepted manuscript [@han2026mlbrswp] settles where that variation comes from.
+Appendix XIV builds the fitted clicks by regressing log clicks on *observed* log
+exposure (plus the first-stage residual) and taking the prediction, and the main text
+calls the procedure a "sequential fitted-value IV" rather than an IV for clicks. The
+visit-stage "first stage" in their Table 4 is observed log clicks regressed on those
+fitted clicks, with a coefficient of 0.83, and that is what an $F$ of 6,587 measures.
+Fitted values built from observed exposure carry restaurant appeal with them, which is
+the plug-in problem the simulation below reproduces. The numbers agree. The OLS
+click-to-visit coefficient is 0.0567 (their Table 2), the "IV" is 0.0533, and a
+control-function version that adds both residuals gives 0.057. All three sit where OLS
+sits. The reduced form points the same way. The chain of the reported stages implies an
+instrument-to-visits coefficient near $-0.00036 \times 0.078 \times 0.053 \approx
+-1.5\times10^{-6}$ per rival. The reported $+3.05\times10^{-7}$ with $p = 0.548$ implies a
+standard error near $5\times10^{-7}$, so the chain lies about three standard errors away,
+assuming both regressions use the same sample and controls. Treat 0.078 as the
+identified result and 0.053 as a conditional association.
 
 The simulation below builds the design. Restaurants sit in neighbourhoods of varying
 density, appeal raises exposure and clicks together, and busier neighbourhoods gain
@@ -3191,6 +3204,54 @@ average. The stock-out instrument recovers the population average because its
 compliers are a random draw. Both are correct, and they differ. The ordering in the
 simulation matches the paper's two estimates, but that is one story that fits them,
 not something the appendix establishes.
+
+### Stock-Outs Elsewhere as an Instrument {#sec-causal-iv-stockout-elsewhere}
+
+In the swap study the stock-out was the instrument. In @aparicio2026stockouts the
+stock-out is the treatment, and it needs an instrument of its own. The question
+(@sec-innovation-stockout-trial) is whether stock-outs of a category's existing items in
+the month a new product arrives raise the new product's sales months later. A naive
+regression has an obvious confounder. A store whose category demand is running hot
+sells through its stock faster and also sells more of anything new, so stock-outs and
+new-product sales rise together without one causing the other. The authors instrument
+a store's stock-outs with stock-outs of the same items in *other* stores in the same
+month, and with historical stock-outs. The logic is that a supplier shortfall or a late
+shipment hits every store in the chain, while a local demand surge does not. In the
+supplemental appendix the other-store instrument, rebuilt with a second randomly drawn
+store, has a first-stage coefficient of 0.105 and gives a second-stage effect of 0.092
+(SE 0.032), close to the ordinary estimates. (The main text, with the full first-stage
+diagnostics, was paywalled when this was written.)
+
+The instrument removes store-level demand shocks. It does not remove anything that
+happens to the whole chain at once, and in retailing the obvious chain-wide event at a
+launch is a planned one. When a buyer adds a new item to a planogram, an old one is
+often being phased out, and running its stock down chain-wide produces stock-outs in
+every store exactly when the newcomer arrives. A phase-out could also raise the new
+item's sales through channels other than shopper trial: more shelf space, the
+retailer's own promotion, or the absence of the item it replaced, permanently rather
+than temporarily. Other-store stock-outs would then be correlated with the error, and
+the instrument would inherit the bias it was meant to remove.
+
+Three of the paper's checks speak to this threat without settling it.
+
+| Check | What it rules out | What it leaves |
+|:---|:---|:---|
+| Brand-by-month and store-by-month fixed effects | Brand-level campaigns and store-wide busy months | A category-level phase-out tied to one new item |
+| Stock-outs of best sellers versus worst sellers | A phase-out story, which predicts the effect from the items being retired, usually the slow sellers; the effect comes from best-seller stock-outs (0.019) and not worst-seller ones (0.002) | Phase-outs of popular items |
+| Effect decays as the product ages and is larger for consumables and for shoppers new to the category | A permanent shelf-space gain, which should not fade or depend on purchase frequency | Nothing obvious; this pattern is the signature of trial and repeat |
+
+: How the stock-out instrument's main threat, a chain-wide phase-out, meets the checks in @aparicio2026stockouts, from the supplemental appendix. {#tbl-ci-stockout-threats}
+
+The general lesson is about instruments built from "the same thing elsewhere". Using
+other units' values of an endogenous variable (other stores, other markets, other
+regions, as in the Hausman-style price instruments of demand estimation) removes shocks
+that are local to the unit and keeps everything that is common. The design is credible
+when the common component is plausibly an accident, such as a supplier's shortfall, and
+weakest when the common component is a decision made centrally for reasons tied to the
+outcome. A referee's first question should therefore be who decides the common part,
+and the second should be which heterogeneity pattern would distinguish that decision
+from the mechanism claimed. Here, best-seller stock-outs and decay over the life cycle
+are that pattern.
 
 ### A Policy List as an Instrument: Offshoring and Innovation {#sec-causal-iv-policy-list}
 

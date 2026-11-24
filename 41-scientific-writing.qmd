@@ -159,7 +159,10 @@ demonstration—often on synthetic data with known ground truth—that it works 
 comparison against incumbents. Its design-science variant, common in information
 systems, has its own architecture (@sec-sw-design-science). When the instrument is a
 new variable built from text or another unstructured source, the burden shifts from
-ground truth to validation against outcomes (@sec-sw-measurement). A **review paper** consolidates a domain, and its
+ground truth to validation against outcomes (@sec-sw-measurement). A
+**computational-experiment paper** uses a simulation seeded with real data as its
+evidence, manipulating factors no firm would let a researcher vary in the field
+(@sec-sw-simulation). A **review paper** consolidates a domain, and its
 contribution is organization: a taxonomy, an integrative framework, or an agenda
 that practitioners and scholars did not previously have. A **conceptual or
 discussion paper** advances or critiques theory, trading empirical evidence for
@@ -2846,6 +2849,247 @@ A structural search paper usually runs in this order.
    model's recommendation.
 9. Search adjacent fields for the closest prior paper and position against it
    explicitly.
+:::
+
+## The Computational-Experiment Paper: A Privacy-Simulation Specimen {#sec-sw-simulation}
+
+Some questions cannot be answered with data that exist yet. A regulator asks what a
+deletion right will do to the recommenders a market runs on, before the rule takes
+effect. A field experiment would have to make real customers' recommendations worse
+on purpose, and no platform can make its users' tastes change on cue. An analytical
+model would have to summarize a matrix-factorization or graph-network recommender as
+a closed-form function, which strips out the behavior the question is about. The
+remaining route is a *computational experiment*: build a world in which users,
+items, a recommender and a policy interact, seed it with real data, manipulate one
+factor at a time, and read the outcome off the simulated history. Management
+methodologists have described when this route builds theory and when it only
+illustrates assumptions [@davis2007developing; @harrison2007simulation]. Recommender
+research in information systems has turned it into a recognizable genre, in which an
+agent-based feedback loop between users and an algorithm is the instrument
+[@fleder2009blockbuster; @zhang2020consumption; @zhou2024longitudinal;
+@damour2020fairness].
+
+@chen2026privacyrecsys is a clean specimen, and @sec-privacy-practices-recsys covers
+its findings and reimplements its loop in R. This section reads it for construction.
+(The section was written from the conditionally accepted manuscript with its online
+appendices, posted on the first author's website [@chen2026privacyrecsysms]. The
+published version was not seen.)
+
+### Justify the method against both of its rivals
+
+The introduction spends one paragraph on why the paper simulates, and the paragraph
+is built from two comparisons. Against field experiments: a researcher cannot induce
+a chosen degree of preference change in a real population, and running some
+algorithm–policy combinations would cost consumers recommendation quality and cost
+the firm revenue. Against analytical models: these need simplified assumptions about
+what black-box learners output, whereas a simulation testbed runs the actual
+algorithms. Both arguments are about *control*. The simulation can hold everything
+fixed except the factor of interest, and it can reach parts of the design space that
+no firm would let a researcher visit. A simulation paper that skips this paragraph
+invites the referee to ask why the authors did not just run an A/B test.
+
+The paragraph also names the lineage. The framework extends @zhang2020consumption,
+an agent-based recommender simulation in the same journal, in three stated ways:
+privacy practices, preference change, and implicit (click or purchase) feedback
+instead of ratings. Naming the parent framework and the exact extensions does for a
+simulation paper what crediting the building blocks does for a methods paper
+(@sec-sw-interpretable-ml). It bounds the novelty, and it tells referees which parts
+have already been reviewed once.
+
+### The spine is a factor table
+
+A computational experiment is a factorial design, and the paper's structure follows
+from its factors. Each factor needs levels, a default, and a reason it is varied.
+
+| Factor | Levels | Default | Why it varies |
+|---|---|---|---|
+| Privacy practice | No deletion, one-time deletion, weekly deletion, opt-out | — | The treatment, read from statutes and firm offerings |
+| Preference change $\alpha$ | 0, 0.2, 0.4, 0.6, 0.8, 1 | 0 or 1 | Separates taste-driven from need-driven domains |
+| Timing of the change | With the privacy shock; 14 weeks after | With | Rules out a timing artifact |
+| Share of users who act | 15%, 50%, 85% | 50% | Opt-out rates in the field range widely |
+| Reliance on recommendations $w$ | 0, 20%, 40%, 60% | 20% | How much consumption the algorithm steers |
+| Algorithm | ALS, BPR, ItemKNN, NeuralCF, LightGCN, SSL4Rec | BPR | Findings should be about data, not one model |
+| Seed dataset | Multichannel retailer, Retailrocket, Amazon Book | Retailer | Purchases vs. views; retail vs. books |
+| Learning regime | Full retraining; incremental updates | Full | Whether keeping learned embeddings substitutes for keeping data |
+
+: The factor spine of @chen2026privacyrecsys, assembled from their Sections 4–5 and Appendices C, E, H, K and L. {#tbl-sw-sim-factors}
+
+Two habits are worth copying. First, the main text varies one or two factors at a
+time around a fixed default, and pushes the rest to appendices. The paper never
+shows the full factorial, which would be unreadable. Second, every factor has an
+empirical anchor. The share of users who act is varied because, the authors note,
+about 62% of iPhone owners opted out of tracking in 2021, while other estimates put
+the share who allowed tracking at 5–16%. The default reliance on recommendations is
+later replaced by user-level values estimated from clickstream logs, which average
+14.5% (their Appendix T).
+
+### Ground the treatments in institutions
+
+The privacy practices are not invented. The paper's Table 1 quotes the clauses that
+create each right, from GDPR Article 17 and the California, Virginia, Colorado,
+Connecticut, Utah, Washington and Delaware statutes. Next to the clauses it lists the
+company offerings that put them into practice: Amazon makes users close the account
+to erase data, eBay does not, YouTube auto-deletes on a schedule, and Apple's App
+Tracking Transparency lets users opt out of future tracking. Each simulated condition
+then maps to a column of that table. One-time deletion is an erasure request, weekly
+deletion is an auto-delete setting, and opt-out is a cookie or tracking refusal.
+
+This table is what lets a stylized simulation speak to policy. Without it, "weekly
+deletion" is a parameter value. With it, the condition stands for a feature that
+millions of users can switch on today, and the result becomes a statement about that
+feature.
+
+### Seed the world with real data, then show the seed survived
+
+The simulated users and items are embeddings learned from real transactions. A
+logistic matrix factorization, fitted to 18,938 customers, 40,716 items and
+110,953 orders from a U.S. multichannel retailer, supplies a 20-dimensional vector
+for each user and item. A user's true preference for an item is the inner product of
+the two. The simulation then lets every user consume without recommendations for a
+365-day burn-in, which produces 115,535 interactions, about the real data's volume.
+
+Two validity checks follow, and both belong in any seeded simulation:
+
+1. **The world reproduces the data it came from.** The rank correlation between real
+   and simulated consumption frequency is 0.90 across users and 0.81 across items
+   (Spearman, their Appendix Z). This is the simulation's analogue of model fit.
+2. **The algorithms are the algorithms.** Each deep-learning recommender was rerun on
+   its original paper's benchmark. The authors' NeuralCF reaches a Hit@10 of 0.687
+   against a published 0.701; LightGCN and SSL4Rec land as close (Appendix F). The
+   three classical algorithms come unmodified from the LensKit package. Without this
+   check, a referee can attribute any surprising pattern to an implementation bug.
+
+### One canonical figure, reused everywhere
+
+Every main result is drawn the same way. Hit@20 is plotted against weeks, the privacy
+shock is a vertical line at week 24, and the four practices are four lines. Panels
+are split into users who exercised the right, users who did not, and everyone. The
+reader learns to read the figure once.
+
+The layout also verifies the design. All conditions share the same random draws, so
+the four lines coincide exactly until week 24 and separate only afterwards. A reader
+can see that the experiment is controlled: any difference after the shock comes from
+the treatment, not from a lucky seed. Simulation methodologists call this *common
+random numbers*, and it is the cheapest credibility device the genre has. The
+three-way panel split carries the second result, that the non-acting users are barely
+affected (no spillover), without a separate table.
+
+### Explain every ordering by a mechanism
+
+The paper reports rankings of the practices, and it never leaves a ranking
+unexplained. Two quantities do most of the work: how *much* of a user's data the
+recommender can see, and how *relevant* that data still is. With stable tastes, the
+amount of data dominates. Opting out leaves the pre-shock history intact, so it costs
+almost nothing, while deletion empties it. With changed tastes, relevance dominates.
+The old history now points the wrong way, so deleting it helps and opting out (which
+keeps only the old history) hurts. Nearly every result in the paper, across algorithms and
+settings, reduces to these two forces.
+
+When a pattern does not fit, the paper explains it rather than averaging it away.
+After a taste change, weekly deletion briefly beats one-time deletion. The authors
+trace this to item distinctiveness: the first items a user wants under new tastes
+are easy to predict even from one week of data, and they get used up (their Appendix
+J). An unexplained bump would have been the first thing a referee asked about.
+
+### Turn the findings into a design
+
+The last results section changes the paper's genre. Having learned that some data
+matter far more for accuracy than others, the authors propose *revelation-protection*
+variants of each right, which delete or withhold only consumption of the least
+popular items. A threshold $c$ sets the share of items covered, from none ($c = 0$)
+to all ($c = 1$). They also give privacy its own metric. Mean pairwise revelation
+(MPR) sums the inverse popularity of items that one user consumed and another did
+not, so it measures how distinguishable users are from their histories. With both
+axes measured, the paper can draw a frontier. For the deletion rights under stable
+tastes, moving $c$ from 1 to 0.9 restores near-full accuracy for a small rise in
+revelation.
+
+This move turns a descriptive simulation into a design-science contribution
+(@sec-sw-design-science). The simulation stops being only a way to measure the cost
+of existing rules and becomes a way to evaluate a new one. A simulation paper that
+ends with "practice A is worse than practice B" leaves this contribution unclaimed.
+
+### Robustness as a table, assumptions as a list
+
+The paper has 27 appendices, and the conclusion indexes them in one table (their
+Table 3). The table groups them into computational settings (algorithms, datasets,
+fallback rules), outcome metrics (accuracy, diversity, long tail), user population
+(share acting, reliance, list exploration, preference-change form) and item
+population (new-item arrival). A referee can find the check they want in seconds.
+@sec-sw-top4 argues that robustness is rhetoric. In a simulation paper, that
+rhetoric is the index.
+
+The assumptions are a numbered list in the main text: no repeat consumption, no
+prices, unlimited inventory, a single recommender, homogeneous reliance, a
+simultaneous and homogeneous taste change, and randomly chosen privacy users. Stating
+them as a list lets later sections relax them one at a time, and several appendices
+do exactly that.
+
+### Where the specimen is thin
+
+A marketing referee would press on five points.
+
+- **Significance stars on simulated seeds.** The tests in their Appendix M are
+  *t*-tests across 10 runs with different seeds. In a simulation the analyst chooses
+  the number of runs, so a *p*-value mainly reflects that choice; enough runs make
+  any nonzero difference significant. Seed-to-seed standard deviations next to effect
+  sizes, or a variance decomposition into factor and seed, would say more.
+- **Part of the hit rate is self-fulfilling.** With 20% reliance, a fifth of
+  consumption is drawn from the recommendation list itself, mostly from its top. The
+  metric therefore mixes the algorithm's knowledge of tastes with its power to steer.
+  The paper shows that base accuracy rises with reliance. Scoring hits only on
+  consumption from users' own preference lists would isolate learning.
+- **The users who exercise rights are random.** In practice privacy-conscious users
+  differ in activity and taste, and the paper lists this as an assumption. If they
+  are the niche-taste users, both the spillover result and the value of
+  niche-targeted deletion could change.
+- **New tastes come from the existing population.** A changed user takes on a blend
+  of another user's embedding. Tastes for things nobody yet buys cannot arise, which
+  may flatter deletion in the dynamic setting.
+- **Accuracy is a proxy.** The paper says so and leaves revenue and welfare to field
+  work. No code is released with the manuscript, so the 27 appendices cannot be
+  rerun from outside.
+
+None of these overturns the main pattern, which the toy version in
+@sec-privacy-practices-recsys reproduces with a different seed, recommender and
+scale. Each is a place where a revision would ask for one more figure.
+
+### Carrying the template into a marketing journal
+
+A marketing version would keep the factor spine, the institutional table and the
+canonical figure, and add three things. First, a demand layer that converts hits into
+purchases and margin, calibrated to a field experiment that switched off
+personal-data use in an e-commerce recommender [@sun2024value]. That turns accuracy
+losses into the revenue language marketing editors ask for. Second, self-selection
+into privacy rights, estimated from consent data (@sec-privacy) rather than drawn at
+random. Third, a consumer-welfare outcome, so that the paper can say whom each right
+helps as well as what it costs the firm (@sec-welfare-calibration covers the
+calibration toolkit).
+
+::: {.callout-tip}
+## A checklist for the computational-experiment paper
+
+1. Argue for simulation against *both* rivals, a field experiment and an analytical
+   model, in terms of control.
+2. Name the parent framework and list your extensions to it.
+3. Build the factor table before writing: levels, default, empirical anchor and
+   reason for each factor.
+4. Map every treatment to an institution (a statute, a product feature, a contract
+   term) in a table.
+5. Seed the world from real data and report how well the simulated history
+   reproduces it.
+6. Benchmark every algorithm you implement against its published numbers.
+7. Use common random numbers and one canonical figure that shows the shared
+   pre-period.
+8. Explain every ordering by a small number of mechanisms, and explain anomalies
+   instead of averaging them away.
+9. Report seed-to-seed variation and effect sizes; treat *p*-values on simulated
+   runs as secondary.
+10. Close by designing something the findings imply, with a metric for each side of
+    the trade-off.
+11. Index robustness checks in one table and list assumptions in the main text.
+12. Build a minimal version first (a few hundred agents, one algorithm) and check that
+    the headline ordering appears before scaling up. Release the code.
 :::
 
 ## The Observational Contagion Paper: A Fraud-Spread Specimen {#sec-sw-contagion-template}

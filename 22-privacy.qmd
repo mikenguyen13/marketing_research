@@ -23,7 +23,8 @@ backfire of transparency (the **bulletproof-glass effect**), the economics of
 anonymity, and the regulatory regime—chiefly the European Union's General Data
 Protection Regulation (GDPR)—that now constrains the whole system, together with the
 open problem of verifying that a trained recommender has actually forgotten a user
-who asked to be deleted. Throughout, the
+who asked to be deleted, and what each kind of privacy right costs a recommender's
+accuracy. Throughout, the
 goal is to give a marketing PhD the identification detail and a senior practitioner
 the decision logic, with reproducible code where a model is involved.
 
@@ -1372,6 +1373,378 @@ for (k in names(key)) {
 }
 ```
 
+## Delete or Opt Out? What Privacy Rights Cost a Recommender {#sec-privacy-practices-recsys}
+
+The rights in @tbl-gdpr-evidence reach consumers as two kinds of control. A
+*deletion* right reaches backward. GDPR Article 17 and the California, Virginia,
+Colorado, Connecticut, Utah, Washington and Delaware statutes let a consumer have
+data already collected erased, but the firm may keep collecting afterwards. An
+*opt-out* right reaches forward. The ePrivacy consent rule, the state rights to opt
+out of profiling, and Apple's App Tracking Transparency stop new collection or use but
+leave the history in place. Firms put the same right into practice in different ways.
+Amazon erases data only when the account is closed, eBay erases it without closing
+the account, YouTube offers automatic deletion after a chosen period, and Safari's
+tracking prevention caps first-party cookies at seven days. For a firm whose product is
+a recommender, each of these is a different cut to its training data, and the
+natural question is which cut costs the most accuracy.
+
+Field evidence shows that the stakes are large. When Alibaba banned the use of
+personal data in its home-page recommendations for a random 555,800 customers,
+recommendations became more concentrated on fewer products, and clicks, browsing and
+sales fell sharply, most of all for niche merchants [@sun2024value]. But one
+experiment evaluates one switch on one platform, and the practices above differ in
+*which* data they remove. @chen2026privacyrecsys compare them in a computational experiment, an
+agent-based simulation of users and a recommender seeded with real purchase data, in
+which half of the users exercise a right at a chosen date and everything else is held
+fixed. (This section was written from the authors' conditionally accepted manuscript
+and its online appendices [@chen2026privacyrecsysms]; the published version was not
+seen. @sec-sw-simulation reads the same paper as a template for writing simulation
+studies.)
+
+### The Simulation Design
+
+The framework extends an earlier agent-based recommender simulation
+[@zhang2020consumption] and descends from @fleder2009blockbuster. A logistic matrix
+factorization of 110,953 orders by 18,938 customers of a U.S. multichannel retailer
+(40,716 items, June 2018 to July 2019) gives every user $u$ and item $i$ a
+20-dimensional embedding, $e_u$ and $e_i$. A user's true preference for an item is
+
+$$
+p_{ui} = e_u^\top e_i ,
+$$ {#eq-privacy-recsys-pref}
+
+and ranking items by $p_{ui}$ gives the user's own preference list. Each day some users
+visit and consume one item they have not consumed before, chosen through a two-urn
+model. With probability $w$ (20% by default) the user draws from the recommender's
+ranked list, and otherwise from their own preference list. Within either list, rank
+$r$ is chosen with probability
+
+$$
+\Pr(r) = (\beta - 1)\,\beta^{-r}, \qquad \beta = 1.3 ,
+$$ {#eq-privacy-recsys-decay}
+
+so the top item is taken 23% of the time and one of the top ten 93% of the time. Gaps
+between visits are drawn from a normal distribution with each user's own mean and
+standard deviation from the real data (28 and 15 days on average). The recommender is
+retrained weekly on whatever training data the privacy practices leave it, and is
+scored by Hit@20, the share of consuming users whose chosen item was in their top 20
+recommendations.
+
+A 365-day burn-in without recommendations builds a history of 115,535 interactions.
+The main run then lasts 65 weeks, and at the end of week 24 half of the users, chosen
+at random, exercise one of four practices:
+
+- **No deletion**: the baseline; all data stay available.
+- **One-time deletion**: the user's history is erased once; new data are collected.
+- **Weekly deletion**: the history is erased every week, so the model sees only the
+  most recent week.
+- **Opt-out**: nothing new is collected; the old history stays.
+
+The second manipulated factor is how much tastes change. To let preferences drift
+realistically, user $u$ takes on a blend of another, randomly chosen user $v$'s
+embedding,
+
+$$
+\hat e_u = (1 - \alpha)\, e_u + \alpha\, e_v ,
+$$ {#eq-privacy-recsys-drift}
+
+where $\alpha = 0$ is a stable, taste-driven domain (streaming, books) and $\alpha = 1$
+a need-driven one in which last year's purchases say little about this year's
+(much of e-commerce). The main runs use six recommenders from different families:
+ALS, BPR, item-based nearest neighbors, neural collaborative filtering, LightGCN, and
+a self-supervised model. The authors checked their implementations against published
+benchmarks. The results are repeated on Amazon Book purchases and Retailrocket views.
+
+### Which Cut Costs the Most Depends on Whether Tastes Move
+
+@tbl-privacy-recsys-paper reports the authors' statistical summary: Hit@20 for the
+users who exercised the right, 20 weeks after the shock, averaged over 10 simulation
+runs.
+
+```{r}
+#| label: tbl-privacy-recsys-paper
+#| tbl-cap: "Hit@20 for users who exercised a privacy right, 20 weeks after the shock (week 44), averaged over 10 runs, from Tables M9 and M10 of the authors' online appendix. The no-deletion row is the level; the other rows are differences from it. Stable tastes: alpha = 0; changed tastes: alpha = 1, with the change at the shock. 50% of users act; reliance on recommendations is 20%."
+paper_tab <- data.frame(
+  Tastes   = rep(c("Stable", "Changed"), each = 4),
+  Practice = rep(c("No deletion (level)", "Opt-out", "Weekly deletion",
+                   "One-time deletion"), 2),
+  BPR      = c(0.4862, -0.0097, -0.2723, -0.1422,  0.2829, -0.0681, -0.0321, 0.3194),
+  ALS      = c(0.4497, -0.0099, -0.2350, -0.1349,  0.3835, -0.1352, -0.1330, 0.1954),
+  ItemKNN  = c(0.4015,  0.0022, -0.1886, -0.0950,  0.2938, -0.0519, -0.0550, 0.2347),
+  NeuralCF = c(0.4242,  0.0042, -0.2092, -0.1018,  0.3749, -0.1050, -0.1360, 0.1160),
+  LightGCN = c(0.5235, -0.0206, -0.2993, -0.1499,  0.3668, -0.1121, -0.1099, 0.2006),
+  SSL4Rec  = c(0.4306,  0.0000, -0.2161, -0.1172,  0.2604, -0.0444, -0.0182, 0.2284))
+knitr::kable(paper_tab, digits = 4)
+```
+
+The two halves of the table run in opposite directions, and two quantities explain
+both: how *much* of a user's data the recommender keeps, and how *relevant* that data
+still is.
+
+**When tastes are stable, quantity decides.** Opting out costs nothing that matters,
+within 0.021 of the baseline for every algorithm, because the history the
+recommender already holds still describes the user. Deletion empties that history.
+One-time deletion costs 0.10 to 0.15 in hit rate 20 weeks later, as the model
+rebuilds from new purchases, and weekly deletion costs 0.19 to 0.30 and never
+recovers. The ranking is the same for all six algorithms: opt-out is about as good as
+no deletion, which beats one-time deletion, which beats weekly deletion.
+
+**When tastes change, relevance decides, and the ranking reverses.** Now the old
+history points the wrong way. Opt-out keeps exactly that history and blocks the new
+evidence, so it falls 0.04 to 0.14 below the baseline. One-time deletion clears the
+misleading history and lets the model learn the new tastes from scratch, and it
+*beats* keeping everything by 0.12 to 0.32. For BPR, the hit rate is 0.60 after
+deletion against 0.28 with the full history. Varying $\alpha$ shows the reversal is
+gradual: at $\alpha = 0.2$, one-time deletion is already within 0.023 of the
+baseline for BPR.
+
+Three further results matter for practice.
+
+- **Little spillover.** Users who do not exercise a right see almost no change in
+  their recommendations, even when half the population deletes. The exception is
+  LightGCN, whose graph propagation suffers when the interaction graph thins. For
+  BPR, spillover becomes noticeable only when 85% of users act.
+- **Keeping the learned embeddings is a partial substitute for keeping the data.**
+  Whether inferences drawn from personal data are themselves personal data differs
+  across statutes. California's law lists them explicitly; the Virginia-style laws do
+  not mention them. If a firm may keep its trained user embeddings and
+  update them incrementally, BPR's loss under deletion with stable tastes shrinks
+  from 0.27 (weekly) and 0.14 (one-time) to 0.07. The same move does not help under
+  opt-out (0.06 loss against 0.01), and after a large taste change it trails a
+  one-time deletion by 0.28, because the stored embeddings carry the stale tastes
+  forward.
+- **Deletion narrows what people consume.** The deletion practices substantially
+  reduce consumption diversity; opt-out does not. Right after a deletion the
+  recommender has nothing to go on and falls back to a default rule, so the choice
+  between random and popularity-based fallback decides much of what happens to
+  long-tail items in that window.
+
+### Deleting the Revealing Part {#sec-privacy-recsys-rp}
+
+All four practices are all-or-nothing. The authors' design proposal starts from the
+observation that not every record reveals the same amount about a person. Buying a
+best-seller says little about who you are; buying something few others bought singles
+you out, which is how users in the sparse Netflix Prize ratings could be re-identified
+[@narayanan2008robust]. To measure this, they define the *mean pairwise
+revelation* of user $u$ at time $t$,
+
+$$
+\text{MPR}_t(u) = \frac{1}{|U| - 1} \sum_{v \neq u} \;\sum_{i \in D^t_{u \mid v}}
+\frac{1}{\text{pop}_t(i)} ,
+$$ {#eq-privacy-mpr}
+
+where $D^t_{u \mid v}$ is the set of items in $u$'s training data but not in $v$'s,
+and $\text{pop}_t(i)$ is item $i$'s consumption count. The measure is high when a
+user's retained history contains rare items that tell them apart from other users.
+*Revelation-protection* versions of each right then delete (or stop collecting) only
+the consumption of the least popular share $c$ of items: $c = 0$ is no deletion and
+$c = 1$ the full right.
+
+The trade-off turns out to be lopsided. Under stable tastes, moving a deletion right
+from $c = 1$ to $c = 0.9$, so that consumption of the 10% most popular items is kept,
+recovers close to the no-deletion hit rate while MPR rises only slightly. Under
+changed tastes the full one-time deletion is best on both axes. For weekly deletion
+the best hit rate comes at an interior $c = 0.95$, which keeps nearly all of the
+revelation protection. A firm offering deletion can therefore protect most of what makes a user
+identifiable while keeping most of what makes recommendations work.
+
+### A Toy Replication, and Where the Ranking Flips
+
+No code or data accompany the manuscript, so we rebuilt the loop at small scale to see
+whether the reversal is a property of the design or of the authors' implementation.
+The toy keeps the paper's structure (embeddings, @eq-privacy-recsys-pref, the two-urn
+choice with $w = 0.2$ and @eq-privacy-recsys-decay at $\beta = 1.3$, no repeat
+consumption, weekly retraining, half the users acting at the shock, taste drift by
+@eq-privacy-recsys-drift) and changes everything else. The seed is synthetic: 600 users
+and 400 items in eight dimensions, drawn around eight taste clusters so that
+co-consumption carries information. The recommender is item-based nearest neighbors on
+cosine similarity, one of the paper's six algorithms and the simplest. A 20-week
+organic burn-in is followed by 40 weeks of recommendation, with the shock at week 12;
+each user visits in a given week with probability 0.6. Every condition shares the same
+random draws, as in the paper, so the curves coincide until the shock. Each cell is
+averaged over five seeds.
+
+```{r}
+#| label: fig-privacy-recsys-toy
+#| fig-cap: "Toy replication: Hit@20 for the users who exercise a privacy right, by week, averaged over five seeds (item-kNN recommender, 600 synthetic users, 400 items, half the users acting at week 12, dashed line). Left: stable tastes. Right: every user's tastes change completely at the shock (alpha = 1). The four practices share the same draws, so the curves coincide before the shock."
+#| fig-width: 8
+#| fig-height: 3.8
+toy <- list(
+  stable = list(
+    `No deletion` = c(0.801, 0.807, 0.737, 0.790, 0.731, 0.765, 0.744, 0.741, 0.745, 0.702, 0.742, 0.698, 0.730, 0.707, 0.731, 0.734, 0.687, 0.696, 0.687, 0.682, 0.648, 0.689, 0.692, 0.643, 0.661, 0.660, 0.629, 0.675, 0.674, 0.655, 0.650, 0.634, 0.665, 0.658, 0.632, 0.643, 0.644, 0.618, 0.608, 0.625),
+    `Opt-out` = c(0.801, 0.807, 0.737, 0.790, 0.731, 0.765, 0.744, 0.741, 0.745, 0.702, 0.742, 0.698, 0.727, 0.708, 0.730, 0.732, 0.692, 0.697, 0.689, 0.690, 0.658, 0.700, 0.699, 0.653, 0.660, 0.676, 0.644, 0.672, 0.678, 0.628, 0.655, 0.629, 0.677, 0.667, 0.633, 0.672, 0.642, 0.633, 0.611, 0.632),
+    `One-time deletion` = c(0.801, 0.807, 0.737, 0.790, 0.731, 0.765, 0.744, 0.741, 0.745, 0.702, 0.742, 0.246, 0.362, 0.431, 0.505, 0.509, 0.524, 0.529, 0.577, 0.543, 0.531, 0.568, 0.542, 0.540, 0.576, 0.567, 0.560, 0.579, 0.588, 0.574, 0.576, 0.580, 0.592, 0.575, 0.554, 0.590, 0.595, 0.558, 0.566, 0.597),
+    `Weekly deletion` = c(0.801, 0.807, 0.737, 0.790, 0.731, 0.765, 0.744, 0.741, 0.745, 0.702, 0.742, 0.246, 0.362, 0.383, 0.401, 0.393, 0.370, 0.368, 0.383, 0.365, 0.324, 0.380, 0.370, 0.355, 0.375, 0.363, 0.345, 0.337, 0.390, 0.365, 0.393, 0.357, 0.364, 0.361, 0.357, 0.369, 0.375, 0.341, 0.326, 0.358)),
+  changed = list(
+    `No deletion` = c(0.801, 0.807, 0.737, 0.790, 0.731, 0.765, 0.744, 0.741, 0.745, 0.702, 0.742, 0.343, 0.332, 0.337, 0.358, 0.347, 0.371, 0.370, 0.401, 0.413, 0.396, 0.453, 0.488, 0.467, 0.512, 0.517, 0.526, 0.547, 0.526, 0.563, 0.556, 0.555, 0.533, 0.588, 0.544, 0.584, 0.556, 0.548, 0.530, 0.563),
+    `Opt-out` = c(0.801, 0.807, 0.737, 0.790, 0.731, 0.765, 0.744, 0.741, 0.745, 0.702, 0.742, 0.343, 0.323, 0.310, 0.325, 0.309, 0.325, 0.293, 0.314, 0.317, 0.288, 0.294, 0.324, 0.306, 0.300, 0.312, 0.321, 0.315, 0.325, 0.308, 0.303, 0.298, 0.293, 0.322, 0.292, 0.317, 0.312, 0.293, 0.276, 0.307),
+    `One-time deletion` = c(0.801, 0.807, 0.737, 0.790, 0.731, 0.765, 0.744, 0.741, 0.745, 0.702, 0.742, 0.249, 0.468, 0.591, 0.687, 0.712, 0.729, 0.791, 0.761, 0.777, 0.729, 0.780, 0.765, 0.763, 0.772, 0.755, 0.766, 0.762, 0.753, 0.758, 0.771, 0.749, 0.760, 0.737, 0.732, 0.720, 0.745, 0.730, 0.686, 0.718),
+    `Weekly deletion` = c(0.801, 0.807, 0.737, 0.790, 0.731, 0.765, 0.744, 0.741, 0.745, 0.702, 0.742, 0.249, 0.468, 0.488, 0.488, 0.496, 0.468, 0.476, 0.494, 0.498, 0.455, 0.463, 0.470, 0.445, 0.447, 0.453, 0.440, 0.454, 0.464, 0.469, 0.438, 0.435, 0.421, 0.443, 0.441, 0.463, 0.428, 0.398, 0.399, 0.406)))
+cols <- c("black", "#1b7837", "#2166ac", "#b2182b")
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 2.5, 0.5), oma = c(2.2, 0, 0, 0))
+for (s in names(toy)) {
+  plot(NA, xlim = c(1, 40), ylim = c(0.2, 0.85), xlab = "Week", ylab = "Hit@20",
+       main = if (s == "stable") "Stable tastes" else "Tastes change at the shock")
+  abline(v = 12, lty = 2, col = "grey60")
+  lines(1:11, toy[[s]][[1]][1:11], col = "grey45", lwd = 2)   # shared pre-shock path
+  for (k in seq_along(toy[[s]])) lines(11:40, toy[[s]][[k]][11:40], col = cols[k], lwd = 2)
+}
+par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
+plot.new()
+legend("bottom", names(toy$stable), col = cols, lwd = 2, horiz = TRUE, bty = "n",
+       cex = 0.85, xpd = NA)
+par(op)
+```
+
+@fig-privacy-recsys-toy shows the paper's result again. With stable tastes, opt-out
+tracks no deletion, a one-time deletion drops the hit rate from about 0.74 to 0.25 and
+recovers only part of the way, and weekly deletion stays near 0.36. When tastes change,
+everything falls at the shock, and then the lines separate the other way. The model
+that kept the full history climbs back slowly, to 0.56 by the end, because each week's
+new purchases have to outweigh a year of misleading ones. The model that lost the
+history learns the new tastes from scratch and reaches 0.73. Opt-out is stuck near
+0.30, holding exactly the history that no longer applies. The users who did not act
+are unaffected in both settings: over the last ten weeks their hit rate lies between
+0.633 and 0.642 under every practice with stable tastes, and between 0.542 and 0.559
+with changed tastes.
+
+The toy is fast enough to sweep the degree of change, which the paper reports only
+graphically, and to find where the ranking flips (@tbl-privacy-recsys-toy-sweep).
+
+```{r}
+#| label: tbl-privacy-recsys-toy-sweep
+#| tbl-cap: "Toy replication: Hit@20 for users who exercised a right, averaged over the last ten weeks (weeks 31 to 40, 19 to 28 weeks after the shock) and over five seeds, by the degree of taste change alpha. Seed-to-seed standard deviations are at most 0.045."
+sweep <- data.frame(
+  alpha               = c(0, 0.2, 0.4, 0.6, 0.8, 1),
+  `No deletion`       = c(0.638, 0.633, 0.603, 0.570, 0.553, 0.556),
+  `Opt-out`           = c(0.645, 0.612, 0.507, 0.399, 0.340, 0.301),
+  `One-time deletion` = c(0.578, 0.584, 0.611, 0.660, 0.706, 0.735),
+  `Weekly deletion`   = c(0.360, 0.365, 0.370, 0.397, 0.422, 0.427),
+  check.names = FALSE)
+knitr::kable(sweep, digits = 3)
+```
+
+Two thresholds come out of the sweep. A one-time deletion breaks even with keeping
+everything at about $\alpha = 0.4$: it is 0.049 behind at $\alpha = 0.2$ and 0.008
+ahead at $\alpha = 0.4$ (the gap ranges from $-0.001$ to $+0.018$ across the five
+seeds). Opt-out stops being the cheaper right a little earlier. It beats a one-time
+deletion at $\alpha = 0.2$ (0.612 against 0.584) and loses by 0.104 at $\alpha = 0.4$.
+In the authors' BPR runs, one-time deletion is still 0.023 behind no deletion at
+$\alpha = 0.2$, consistent with a break-even point above 0.2. A firm deciding which
+right to make easy should therefore ask how much of a customer's past behavior still
+predicts the next purchase. Where the answer is "most of it", deletion is costly and
+opt-out nearly free. Where it is "less than about half of it", the ranking reverses.
+
+The toy also shows one thing the paper's figures show but the text does not stress.
+Even with no privacy action and stable tastes, the hit rate falls over time, from
+about 0.80 to 0.62. Because no one buys the same item twice, each user's most
+predictable items are used up first. The same depletion produces the paper's
+short-lived advantage of weekly deletion after a taste change. A hit rate in this
+design measures the recommender against a moving target, so comparisons between
+practices at the same date are meaningful while levels at different dates are not.
+
+The script below runs the full grid (120 runs, about seven minutes) and prints the
+figure's trajectories and the table. It needs only the `Matrix` package. The book
+does not run it at render time.
+
+```{r}
+#| label: privacy-recsys-toy-code
+#| eval: false
+# Toy re-implementation of the simulation design in Chen, Zhou, Song & Adomavicius
+# (2026, ISR): latent user/item embeddings -> two-urn consumption -> weekly
+# retraining of a recommender -> a privacy shock at which half of the users exercise
+# a data right -> Hit@20. Synthetic seed, item-kNN recommender; not the authors' code.
+simulate <- function(practice = c("NO_DELETE", "ONE_TIME", "HIGH_FREQ", "OPT_OUT"),
+                     alpha = 0, seed = 1,
+                     n_users = 600, n_items = 400, M = 8,
+                     T_init = 20, T_main = 40, T_shock = 12,
+                     p_visit = 0.6, w = 0.2, beta = 1.3, K = 20, share_affected = 0.5,
+                     n_clust = 8, taste_sd = 1) {
+  practice <- match.arg(practice)
+  set.seed(seed)                                   # common random numbers across practices
+  centers <- matrix(rnorm(n_clust * M), n_clust)   # clustered tastes
+  E_u <- centers[sample(n_clust, n_users, TRUE), ] + matrix(rnorm(n_users * M, sd = taste_sd), n_users)
+  E_i <- centers[sample(n_clust, n_items, TRUE), ] + matrix(rnorm(n_items * M, sd = taste_sd), n_items)
+  pref_order <- function(E) t(apply(E %*% t(E_i), 1, order, decreasing = TRUE))
+  P <- pref_order(E_u)                             # each user's own preference list
+  affected <- sample(n_users, round(share_affected * n_users))
+  partner <- sapply(seq_len(n_users), function(u) sample(setdiff(seq_len(n_users), u), 1))
+  E_new <- (1 - alpha) * E_u + alpha * E_u[partner, ]   # taste drift toward another user
+
+  C <- matrix(FALSE, n_users, n_items)             # everything consumed
+  X <- matrix(0, n_users, n_items)                 # what the recommender may train on
+  draw_rank <- function() rgeom(1, 1 - 1 / beta) + 1    # P(r) = (beta - 1) beta^-r
+  pick <- function(ord, u) { ord <- ord[!C[u, ord]]; ord[min(draw_rank(), length(ord))] }
+
+  for (t in seq_len(T_init)) for (u in which(runif(n_users) < p_visit)) {   # burn-in
+    i <- pick(P[u, ], u); C[u, i] <- TRUE; X[u, i] <- 1
+  }
+  hit <- matrix(NA_real_, T_main, 2, dimnames = list(NULL, c("affected", "others")))
+  for (t in seq_len(T_main)) {
+    if (t == T_shock) {                            # privacy shock (and taste change)
+      if (alpha > 0) P <- pref_order(E_new)
+      if (practice %in% c("ONE_TIME", "HIGH_FREQ")) X[affected, ] <- 0
+    }
+    visitors <- which(runif(n_users) < p_visit)
+    Xs <- Matrix::Matrix(X, sparse = TRUE)         # weekly retrain: item-item cosine
+    nrm <- sqrt(Matrix::colSums(Xs)); nrm[nrm == 0] <- 1
+    S <- Matrix::crossprod(Xs) %*% Matrix::Diagonal(x = 1 / nrm)
+    S <- Matrix::Diagonal(x = 1 / nrm) %*% S; Matrix::diag(S) <- 0
+    score <- as.matrix(Xs[visitors, , drop = FALSE] %*% S) +
+      runif(length(visitors) * n_items, 0, 1e-9)   # ties broken at random (random fallback)
+    score[C[visitors, , drop = FALSE]] <- -Inf
+    new_wk <- matrix(0, n_users, n_items)
+    h <- logical(0); h0 <- logical(0)
+    for (u in visitors) {
+      rec <- order(score[match(u, visitors), ], decreasing = TRUE)
+      i <- if (runif(1) < w) pick(rec, u) else pick(P[u, ], u)   # two-urn choice
+      if (u %in% affected) h <- c(h, i %in% rec[seq_len(K)]) else h0 <- c(h0, i %in% rec[seq_len(K)])
+      C[u, i] <- TRUE
+      if (!(practice == "OPT_OUT" && t >= T_shock && u %in% affected)) X[u, i] <- 1
+      new_wk[u, i] <- 1
+    }
+    hit[t, ] <- c(mean(h), mean(h0))
+    # weekly deletion: only this week's records survive into the next retrain
+    if (practice == "HIGH_FREQ" && t >= T_shock) X[affected, ] <- X[affected, ] * new_wk[affected, ]
+  }
+  hit
+}
+
+pr <- c("NO_DELETE", "OPT_OUT", "ONE_TIME", "HIGH_FREQ")
+g <- expand.grid(practice = pr, alpha = c(0, .2, .4, .6, .8, 1), seed = 1:5,
+                 stringsAsFactors = FALSE)
+res <- lapply(seq_len(nrow(g)), function(k) simulate(g$practice[k], g$alpha[k], g$seed[k]))
+
+g$late <- sapply(res, function(h) mean(h[31:40, "affected"]))      # the table
+print(xtabs(late ~ practice + alpha, aggregate(late ~ practice + alpha, g, mean)), digits = 3)
+for (a in c(0, 1)) for (p in pr) {                                  # the figure
+  k <- which(g$alpha == a & g$practice == p)
+  cat(sprintf("alpha %d %-10s %s\n", a, p,
+              paste(sprintf("%.3f", rowMeans(sapply(res[k], function(h) h[, "affected"]))),
+                    collapse = " ")))
+}
+```
+
+### What It Means for Firms and Regulators
+
+The paper's message to regulators is that a privacy right has no fixed cost. The same
+deletion right is expensive for a streaming service and possibly beneficial for a
+retailer whose customers' needs move, and an opt-out right is the reverse. A rule that
+lets firms choose which right to make prominent, or a default such as YouTube's
+auto-delete window, can be tuned to the domain. Whether inferences count as personal data also has a
+measurable price. If a deletion request must reach the stored user embeddings too,
+as the CCPA's definition suggests, the incremental-learning workaround is gone, and
+with stable tastes that workaround recovers half or more of the deletion loss.
+
+For firms the message is to measure preference drift before choosing a privacy
+design. The toy's break-even near $\alpha = 0.4$ is specific to its synthetic world
+and should not be carried to a real platform. But the quantity it depends on can be
+estimated on any platform. One estimate is how quickly the predictive value of a
+customer's history decays in a holdout, a question about the same recency that drives
+customer-base models (@sec-cba). The niche-threshold design adds one more lever: a
+deletion that removes rare-item records first is a privacy feature a firm can offer
+at little cost to the recommendations of the customers who use it.
+
 ## Personalization and Sensitive Information: A Boundary Condition
 
 A recurring nuance is that the privacy calculus is *type-of-information* specific, not
@@ -1433,6 +1806,13 @@ norms rather than to minimize disclosure or maximize collection.
   models trained with and without that user flags unforgotten users with an AUROC of
   0.92 in the authors' demo, which this chapter reproduces exactly, and a pooled-variance
   version stays near 0.88 with only four reference models [@zhu2026forget].
+- **Which privacy right costs a recommender most depends on whether tastes move.**
+  With stable tastes, opting out of future collection costs almost nothing and
+  deleting the history costs 0.10 to 0.30 in hit rate. When tastes change, the
+  ranking reverses: a one-time deletion *raises* accuracy by clearing stale history,
+  and opt-out is worst. Deleting only rare-item records keeps most of the privacy
+  benefit at little accuracy cost (@sec-privacy-practices-recsys;
+  @chen2026privacyrecsys).
 - **Where privacy noise enters a targeting workflow is a design choice with profit
   stakes.** In a field test with 747,975 customers, randomized response on the
   targeting decision kept about 4.5 times the profit uplift of noise in CATE training.
