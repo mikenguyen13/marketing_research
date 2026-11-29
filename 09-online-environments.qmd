@@ -2042,7 +2042,7 @@ health <- as.numeric(filter(rnorm(n_weeks, 0, 0.3), 0.8, method = "recursive"))
 health <- scale(health)[, 1]
 
 # Next-week sales depend on this week's latent health plus noise.
-sales <- 100 + 15 * dplyr::lag(health, default = 0) + rnorm(n_weeks, 0, 5)
+sales <- 100 + 15 * c(0, head(health, -1)) + rnorm(n_weeks, 0, 5)
 
 # Each week, many latent opinions are drawn around health, but the probability
 # of POSTING rises with the extremity of the opinion (polarity self-selection).
@@ -2060,7 +2060,7 @@ for (t in seq_len(n_weeks)) {
 
 # Which sentiment series better predicts NEXT week's sales?
 df <- data.frame(
-  sales_next        = dplyr::lead(sales),
+  sales_next        = c(sales[-1], NA),
   naive             = naive_sentiment,
   corrected         = corrected_sentiment
 )
