@@ -10,6 +10,8 @@ k <- function(x) paste0("$", formatC(x / 1000, format = "f", digits = 0), "k")
 
 top4 <- fd("top4_keyword_counts.csv")
 waves <- fd("top4_waves_1975_2025.csv")
+audit <- fd("top4_waves_precision_audit.csv")
+coverage <- fd("top4_abstract_coverage.csv")
 posts <- fd("labor_postings_region.csv")
 tracks <- fd("labor_interview_tracks.csv")
 kw <- fd("labor_posting_keywords.csv")
@@ -234,11 +236,12 @@ wstat$status <- ifelse(wstat$peak >= 2021, "Rising",
 ws <- function(w, v) wstat[wstat$wave == w, v]
 wtab <- function(kind, info) {
   d <- merge(info, wstat[wstat$kind == kind, ], by = "wave", sort = FALSE)
+  d <- merge(d, audit[, c("wave", "on_topic")], by = "wave", sort = FALSE)
   d <- d[order(d$peak), ]
   data.frame(Wave = d$wave, Trigger = d$trigger, `Landmark work` = d$landmark,
              `Search terms` = d$terms, Articles = d$N, `Peak (5-yr)` = d$peak,
              `Share at peak` = pct(d$peak_share, 1), `Share 2021–25` = pct(d$recent_share, 1),
-             Status = d$status, check.names = FALSE)
+             Status = d$status, `On-topic (of 10 sampled)` = d$on_topic, check.names = FALSE)
 }
 ```
 
@@ -251,7 +254,7 @@ topic_info <- data.frame(
   wave = c("Scanner data & promotions", "Satisfaction & service quality",
            "Relationships, market orientation & CLV", "Internet & e-commerce",
            "Word of mouth & social media", "Mobile & smartphones", "Privacy & personal data",
-           "COVID-19 & pandemic", "Platforms & marketplaces", "Sustainability & well-being",
+           "COVID-19 & pandemic", "Platforms & sharing economy", "Sustainability & well-being",
            "AI as a phenomenon"),
   trigger = c("UPC checkout scanners and household panels", "Quality movement; services economy",
               "Customer databases; loyalty programs", "Commercial web (1994 onward)",
@@ -271,10 +274,10 @@ topic_info <- data.frame(
             "word of mouth, social media, online reviews, user-generated, social network",
             "mobile, smartphone(s), mobile app", "privacy, personal data, data protection",
             "COVID(-19), pandemic, coronavirus",
-            "sharing economy, two-sided, digital/online platform, platforms, marketplace",
+            "two-sided, sharing economy, gig economy, platform economy, digital/online platform(s), online marketplace(s)",
             "sustainability, sustainable, climate, well-being",
             "artificial intelligence, chatbot(s), algorithm aversion, robots, LLM, generative AI, ChatGPT"))
-knitr::kable(wtab("Topic paradigms", topic_info), align = "lllllrrrrl")
+knitr::kable(wtab("Topic paradigms", topic_info), align = "lllllrrrrlr")
 ```
 
 Read top to bottom, the table is the field's topical history in one place.
@@ -339,7 +342,7 @@ method_info <- data.frame(
             "text analysis/mining, natural language processing, topic model, unstructured data, image data",
             "difference-in-differences, regression discontinuity, synthetic control, natural experiment, quasi-experiment(al)",
             "large language model(s), LLM(s), GPT, generative AI, ChatGPT"))
-knitr::kable(wtab("Method paradigms", method_info), align = "lllllrrrrl")
+knitr::kable(wtab("Method paradigms", method_info), align = "lllllrrrrlr")
 ```
 
 The method sequence is sharper than the topic sequence, and it matches the story the
@@ -389,11 +392,75 @@ waves are therefore best read as the history of what was *new* and worth signali
 which is exactly what the job market and tenure incentives in the rest of this
 chapter reward.
 
-The term sets are coarse. "Platforms" and "marketplace" also pick up generic uses of
-the words, "mediation" includes some non-statistical uses, and a few waves (causal
-machine learning, vector autoregressive persistence models) have too few matching
-abstracts to measure reliably and are mentioned but not tabulated. The
-term lists in the tables make every count reproducible.
+### How Solid Are These Numbers? {#sec-fd-waves-validity}
+
+Every number in @fig-fd-waves, @tbl-fd-topic-waves, and @tbl-fd-method-waves is a count
+of published articles, so the timelines are empirical rather than impressionistic. A
+count is only as good as what it counts, however, and three checks show where these
+counts can and cannot be trusted.
+
+**1. Coverage.** The denominator is the set of top-4 research articles whose abstract
+OpenAlex indexes. @tbl-fd-coverage compares it with all top-4 research articles by
+decade. Coverage is about two-thirds in the 1970s and 80–90% from the 1980s on, so
+the earliest years are measured less precisely, but no decade is missing and the
+shares are not driven by a coverage break.
+
+```{r}
+#| label: tbl-fd-coverage
+#| tbl-cap: "Abstract coverage of top-4 research articles (JM, JMR, Marketing Science, JCR) in OpenAlex, by decade. 'All articles' counts every research article; 'With abstract' counts those with an indexed abstract, which form the denominator of every share in this section. The 2020s cover 2020–2025. Source: OpenAlex."
+cv <- transform(coverage, decade = paste0(floor(year / 10) * 10, "s"))
+cv <- aggregate(cbind(all_articles, with_abstract) ~ decade, cv, sum)
+knitr::kable(data.frame(Decade = cv$decade, `All articles` = format(cv$all_articles, big.mark = ","),
+                        `With abstract` = format(cv$with_abstract, big.mark = ","),
+                        Coverage = pct(cv$with_abstract / cv$all_articles),
+                        check.names = FALSE), align = "lrrr")
+```
+
+**2. Precision.** A keyword can match a paper that is not about the wave (a JCR article
+that mentions "platforms" in passing, a strategy paper about "sustainable" advantage).
+To measure how often that happens, a random sample of ten matched articles was drawn
+for every wave (with fixed, recorded seeds, so the samples are reproducible) and each
+title was coded as on-topic or not. The last column of @tbl-fd-topic-waves and
+@tbl-fd-method-waves reports the result. Across the
+`r nrow(audit)` waves, `r round(100 * mean(audit$on_topic) / 10)`% of sampled matches
+are on topic. Precision is high (8–9 of 10) for scanner data, satisfaction,
+relationships, privacy, AI, conjoint, SEM, logit, game theory, Bayesian methods,
+field experiments, quasi-experiments, text, and LLMs. It is moderate (6–7 of 10) for
+the internet, social media, mobile, platforms, structural models, mediation, and
+machine learning, and lowest for sustainability and well-being (5 of 10), where
+"sustainable" and "well-being" often appear in passing. A broad first version of the
+platform query ("platforms," "marketplace") scored only 4 of 10 and was replaced by
+the narrower terms in the table, which score 6. Part of the remaining error is
+mechanical: `r sum(audit$nonresearch)` of the `r 10 * nrow(audit)` sampled records are
+non-research front matter (*Marketing Science*'s "Focus on Authors" notes) that
+OpenAlex labels as articles.
+
+What matters for a timeline is not the level of precision but whether false matches
+change over time. They plausibly do not for the high-precision waves, so their peaks
+and declines can be read at face value. For the moderate- and low-precision waves the
+direction of change is informative but the levels are inflated; the sustainability
+and well-being series in particular should be read as an upper bound.
+
+**3. Breadth.** The same queries were run on four second-tier journals (*IJRM*,
+*JAMS*, *JCP*, and *Journal of Retailing*). OpenAlex indexes abstracts for only
+about 1,800 of their articles over fifty years, almost none before 2009, which is too
+thin to date waves. The replication outside the top-4 therefore awaits a full-text
+source (see @sec-fd-agenda).
+
+**Agreement with independent histories.** The timelines agree with the field's own
+hand-built histories where they overlap. @mela2013keyword, using author-supplied
+*Marketing Science* keywords rather than abstracts, find three modeling eras driven by
+new data and rising "game theory" and "hierarchical Bayes" up to 2012, as here.
+@wang2015jcr40, topic-modeling *JCR* full text, document a decline of family decision-making research and a rise of research on
+social identity and influence, consistent with the rise of the word-of-mouth and
+social-media wave here. @huber2014topical give the corresponding topical history of
+*JMR*.
+
+Two waves are too small to tabulate: causal machine learning (8 matching abstracts
+in fifty years) and vector-autoregressive persistence models (11). Both are real
+research programs in marketing but appear mainly in other outlets or are not named in
+top-4 abstracts. Every count in this section can be reproduced from the search terms
+in the tables and the data files in `data/field-dynamics/`.
 
 ## What the Top-4 Journals Published, 2000–2025 {#sec-fd-bibliometrics}
 
