@@ -1,0 +1,616 @@
+# How the Field Moves: Topics, Methods, Incentives, and the Academic Labor Market {#sec-field-dynamics}
+
+```{r}
+#| label: setup-field-dynamics
+#| include: false
+library(ggplot2)
+fd <- function(f) read.csv(file.path("data", "field-dynamics", f))
+pct <- function(x, d = 0) paste0(formatC(100 * x, format = "f", digits = d), "%")
+k <- function(x) paste0("$", formatC(x / 1000, format = "f", digits = 0), "k")
+
+top4 <- fd("top4_keyword_counts.csv")
+posts <- fd("labor_postings_region.csv")
+tracks <- fd("labor_interview_tracks.csv")
+kw <- fd("labor_posting_keywords.csv")
+ntt <- fd("labor_nontenure_postings.csv")
+cand <- fd("labor_candidates_field.csv")
+flows <- fd("labor_placement_flows.csv")
+destphd <- fd("labor_dest_phd_granting.csv")
+destper <- fd("labor_dest_region_period.csv")
+prof <- fd("labor_profiles_year.csv")
+profa <- fd("labor_profiles_area.csv")
+profr <- fd("labor_profiles_regression.csv")
+salo <- fd("labor_salary_orientation.csv")
+sala <- fd("labor_salary_area_r1.csv")
+ten <- fd("labor_tenure_requirements.csv")
+
+# headline numbers used inline
+ai_early <- with(subset(top4, year <= 2018), sum(ai_ml) / sum(total))
+ai_late  <- with(subset(top4, year >= 2019), sum(ai_ml) / sum(total))
+ai_2025  <- with(subset(top4, year == 2025), ai_ml / total)
+sem_early <- with(subset(top4, year <= 2009), sum(survey_sem) / sum(total))
+sem_late  <- with(subset(top4, year >= 2016), sum(survey_sem) / sum(total))
+os_early <- with(subset(top4, year <= 2019), sum(open_science) / sum(total))
+os_late  <- with(subset(top4, year >= 2023), sum(open_science) / sum(total))
+ptot <- aggregate(n ~ year, posts, sum)
+ptot_y <- function(y) ptot$n[ptot$year == y]
+tr <- transform(tracks, cb = cb / n_with_round1, quant = quant / n_with_round1, strat = strat / n_with_round1)
+tr_y <- function(y, v) tr[tr$year == y, v]
+kw_y <- function(y, v) kw[kw$year == y, v]
+r1 <- salo[salo$orient == "Research (R1)", ]
+r2 <- salo[salo$orient == "R2", ]
+bal <- salo[salo$orient == "Balanced", ]
+ten_r1 <- ten[ten$orient == "Research (R1)", ]
+us_us <- flows$share[flows$origin == "US program" & flows$dest == "United States"]
+us_asia <- flows$share[flows$origin == "US program" & flows$dest == "Asia"]
+nonus_us <- flows$share[flows$origin == "Non-US program" & flows$dest == "United States"]
+dp <- function(f) destphd$share_to_phd_granting[destphd$field == f]
+dper <- function(p, d) destper$share[destper$period == p & destper$dest == d]
+fly <- profr[profr$outcome == "flyouts", ]
+off <- profr[profr$outcome == "offers", ]
+```
+
+Every PhD student eventually notices that the field has *moods*. One year every
+job talk seems to involve a field experiment on a platform; a few years later, every
+second paper has a large language model somewhere in the pipeline. Journals announce
+special issues on whatever is new; job postings start to "give preference" to
+candidates who work on it; promotion committees count publications in the outlets that
+reward it; funders write it into their priorities. The subjects and methods that
+dominate the literature at any moment are therefore not a neutral sample of what is
+important. They are the equilibrium of a market with several sides (researchers,
+editors, hiring committees, promotion committees, and funders), and each side responds
+to the others.
+
+@sec-history-sociology sketches this social structure in words. This chapter puts
+numbers on it. It asks four questions, each with data:
+
+1. **Topics and methods.** How has what the top-4 journals publish actually shifted
+   since 2000 (@sec-fd-bibliometrics)?
+2. **Gatekeepers.** How do journals, editors, and funders steer that shift
+   (@sec-fd-journals, @sec-fd-grants)?
+3. **The labor market.** What do hiring committees ask for, whom do they interview,
+   who goes where, and at what price, over the 2020–2026 recruiting cycles
+   (@sec-fd-labor, @sec-fd-hierarchy)?
+4. **Promotion.** What does tenure require, and how does that requirement feed back
+   into topic choice (@sec-fd-tenure)?
+
+It closes with practical advice for students entering the field
+(@sec-fd-students) and with a research design for turning these descriptive patterns
+into a paper (@sec-fd-agenda). The chapter is meant as an orientation for incoming
+PhD students as much as a contribution to the literature on the field: a student who
+reads it should come away knowing what the market rewards, how fast that changes, and
+how much of what looks like intellectual progress is simply the incentives at work.
+
+::: {.callout-note}
+## About the labor-market data in this chapter
+
+The figures and tables on postings, interviews, candidates, placements, offers, and
+tenure requirements (@sec-fd-labor through @sec-fd-tenure) aggregate a
+**non-public, field-internal compilation of self-reported job-market information**
+covering the 2020 through 2026 recruiting cycles. Individuals contributed those records
+on the understanding that they circulate only within the field. This book therefore
+reports **only aggregates**. No person and no school is identified, cells with fewer
+than five observations are suppressed, and the record-level data are neither
+redistributed nor stored in this repository. The aggregated tables that the figures
+read are in `data/field-dynamics/labor_*.csv`.
+
+Three caveats apply throughout. First, the records are **self-reported and
+self-selected**: candidates who list themselves, and especially those who report an
+outcome, are more likely to have succeeded, so placement rates computed from them are
+upper bounds. Second, coverage changes across cycles (the 2020 cycle was disrupted by
+the pandemic and recorded differently). Third, the **2026 cycle was still open** when
+these numbers were compiled (late November 2026), so 2026 counts are partial and
+should not be read as a decline.
+:::
+
+## Paradigms, Fashions, and Bandwagons {#sec-fd-concepts}
+
+Three ideas from the history and sociology of science organize what follows.
+
+**Paradigm shifts.** @kuhn1962structure argued that a mature science works inside a
+*paradigm* (a shared set of exemplary problems, methods, and standards of evidence),
+and that change comes in discontinuous shifts when anomalies accumulate. Marketing has
+had at least two shifts that fit the description: the managerial turn of the 1950s and
+1960s that @sec-history-eras describes, and the scanner-data and econometric turn of
+the 1980s that made the brand-choice logit the quantitative tradition's exemplar
+(@sec-history-quant). Whether the current move to causal designs and machine learning
+is a third shift or a fashion is one of the questions the data below can inform but
+not settle.
+
+**Fashions.** @abrahamson1996fashion described management *fashions* as ideas that
+spread because adopting them signals progress, not because they have been shown to
+work better, and that decline when the signal wears out. Research topics can follow
+the same arc: a new data source or method creates a burst of papers, editors open
+special issues, the topic becomes a hiring signal, and then the marginal paper on it
+becomes hard to publish because the low-hanging questions are gone.
+
+**The essential tension.** @foster2015tradition measured, across millions of
+biomedical abstracts, how scientists trade off "tradition" (extending established
+knowledge) against "innovation" (connecting what has not been connected). Innovative
+papers were more likely to become highly cited, but the extra reward did not
+compensate for the higher risk of not publishing at all, so risky strategies were rare.
+@wang2017novelty find the same pattern from the citation side: highly novel papers are
+more likely to become top-cited eventually, but are penalized in the short window that
+bibliometric evaluation (and a tenure clock) uses. @azoulay2019funeral show that
+fields can be held in place by their incumbents: after the unexpected death of a star
+scientist, outsiders enter the star's subfield and publish disproportionately
+influential work there.
+
+A minimal model makes the incentive concrete. A researcher chooses topic $j$ to
+maximize
+
+$$
+U_j \;=\; p_j(n_j)\,R_j \;-\; c_j ,
+$$ {#eq-fd-topic}
+
+where $n_j$ is the number of other researchers already working on $j$, $p_j(\cdot)$ is
+the probability of publishing in a top outlet, $R_j$ is the career reward from such a
+publication (placement, tenure, salary), and $c_j$ is the fixed cost of entry (new
+data, new skills). Early in a topic's life, $p_j$ *rises* with $n_j$: there are
+reviewers who understand the work, editors who want it, and special issues that
+create journal space. Later, $p_j$ *falls* with $n_j$ as questions are exhausted and
+the bar for incremental contribution rises. The career reward $R_j$ also depends on
+what hiring and promotion committees value, and these value what has recently been
+published. Taken together, the model predicts the hump-shaped bandwagon that the
+bibliometric data below show for several topics, and it says where to be on the hump:
+early enough that $p_j$ is still rising, with entry costs $c_j$ that are an investment
+(a durable skill) rather than a sunk cost tied to one topic.
+
+## What the Top-4 Journals Published, 2000–2025 {#sec-fd-bibliometrics}
+
+The field has documented its own topical history several times. @mela2013keyword
+trace the keywords of *Marketing Science* and find three eras of marketing modeling,
+each driven by new data and new business problems, along with a rising rate at which
+new keywords appear and a falling rate at which they survive. @huber2014topical give a
+topical history of *JMR*, and @wang2015jcr40 topic-model forty years of *JCR*,
+documenting, for example, the decline of family decision-making research and the
+growth of research on social identity and influence.
+
+@fig-fd-top4 updates and extends these histories with a deliberately simple measure:
+the share of research articles in the four leading journals (*JM*, *JMR*, *Marketing
+Science*, and *JCR*) whose title or abstract contains a set of method or topic terms,
+by period. The counts come from OpenAlex and are restricted to articles with an
+indexed abstract.
+
+```{r}
+#| label: fig-fd-top4
+#| fig-cap: "Share of top-4 marketing journal articles (JM, JMR, Marketing Science, JCR) whose title or abstract mentions each group of terms, by period. AI/ML: machine learning, deep learning, artificial intelligence, neural network, large language model, generative AI. Field experiments: field experiment(s), randomized controlled, A/B test(s). Quasi-experiments: difference-in-differences, regression discontinuity, synthetic control, natural experiment, quasi-experiment(al). Text/unstructured data: text analysis, text mining, natural language processing, topic model, unstructured data, image data. Digital/social: social media, online reviews, user-generated, digital or online platform, two-sided. Sustainability/well-being: sustainability, sustainable, climate, well-being. Survey/SEM: structural equation, partial least squares, survey data. Replication/preregistration: preregistered, preregistration, replication, replicate. Source: OpenAlex, articles with an indexed abstract, 2000–2025 (N = 6,137), queried 29 November 2026."
+#| fig-width: 9
+#| fig-height: 6
+top4$period <- cut(top4$year, c(1999, 2004, 2009, 2014, 2019, 2022, 2025),
+                   labels = c("2000-04", "2005-09", "2010-14", "2015-19", "2020-22", "2023-25"))
+grp <- c(ai_ml = "AI / ML", field_exp = "Field experiments", quasi_exp = "Quasi-experiments",
+         text_unstructured = "Text / unstructured data", digital_social = "Digital / social media",
+         wellbeing_sustain = "Sustainability / well-being", survey_sem = "Survey / SEM",
+         open_science = "Replication / preregistration")
+agg <- aggregate(top4[, c("total", names(grp))], list(period = top4$period), sum)
+long <- do.call(rbind, lapply(names(grp), function(g)
+  data.frame(period = agg$period, group = grp[[g]], share = agg[[g]] / agg$total)))
+long$group <- factor(long$group, levels = grp)
+ggplot(long, aes(period, share, group = 1)) +
+  geom_line(linewidth = 0.8, colour = "#2C6E8F") +
+  geom_point(size = 1.8, colour = "#2C6E8F") +
+  facet_wrap(~ group, ncol = 4, scales = "free_y") +
+  scale_y_continuous(labels = function(x) paste0(round(100 * x, 1), "%")) +
+  labs(x = NULL, y = "Share of top-4 articles") +
+  theme_minimal(base_size = 11) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1), panel.grid.minor = element_blank())
+```
+
+Four patterns stand out.
+
+- **AI and machine learning went from rare to routine.** Before 2019, about
+  `r pct(ai_early, 1)` of top-4 articles mentioned these terms in the title or
+  abstract. From 2019 to 2025 the share was `r pct(ai_late, 1)`, and in 2025 alone it
+  was `r pct(ai_2025, 1)`. Most of the later papers *use* machine learning as a tool
+  for measurement or prediction rather than study AI as a marketing phenomenon; the
+  latter is newer still and is the subject of @sec-ai-ml.
+- **The causal-design turn is steady, not sudden.** Mentions of field experiments and
+  quasi-experimental designs rise across the whole period with no single break, which
+  fits a gradual shift in what counts as credible evidence (@sec-credibility) better
+  than a fashion.
+- **Some topics follow the bandwagon shape.** Text and unstructured-data methods rise
+  quickly through 2020–2022 and then level off as a share, even as they spread into
+  other outlets; they are becoming standard tools rather than a selling point in the
+  abstract. Digital and social-media terms rise steadily from 2010.
+- **Survey and SEM vocabulary has almost left the top-4 abstracts.** These terms
+  appear in `r pct(sem_early, 1)` of articles in 2000–2009 and `r pct(sem_late, 1)` in
+  2016–2025. Meanwhile, replication and preregistration language has grown from
+  `r pct(os_early, 1)` (before 2020) to `r pct(os_late, 1)` (2023–2025), and
+  sustainability and well-being have risen sharply since 2022.
+
+**How to read these numbers.** Keyword shares in abstracts measure what authors choose
+to *advertise*, which is itself a response to incentives. A paper that uses machine
+learning for a single measurement step is more likely to say so in 2025 than in 2010.
+OpenAlex's abstract coverage for these journals is also incomplete (it covers 6,137
+articles over 26 years, fewer than the journals published), and coverage varies by
+year. The figure therefore shows *direction and rough magnitude*, not precise levels;
+@sec-fd-agenda describes how to do this properly with full text.
+
+## How Journals Steer: Editorials, Special Issues, and Calls for Papers {#sec-fd-journals}
+
+Journals do not just receive the field's output. Through editorials, special issues,
+and calls for papers they announce what they want to receive, and authors respond.
+Some of the clearest examples come from the editors themselves:
+
+- @chintagunta2016bigdata introduced a *Marketing Science* special issue on big data,
+  explicitly inviting work built on the new data sources that platforms and digital
+  advertising were generating. The rise in digital-data and machine-learning terms in
+  @fig-fd-top4 begins in the years around it.
+- @moorman2019challenging, launching a *JM* editorial term, asked authors to
+  "challenge the boundaries" of marketing, and @chandy2021better introduced *JM*'s
+  "Better Marketing for a Better World" special issue. The later rise of
+  sustainability and well-being terms in @fig-fd-top4 coincides with these calls.
+- From the other direction, @reibstein2009guesteditorial asked whether marketing
+  academia was "losing its way" by drifting away from managerially relevant problems,
+  and @lehmann2011 warned that methodological sophistication had become a goal in
+  itself. Both are statements about the same incentive: what gets published shapes
+  what gets studied.
+
+The field has also tried to measure the gap between what it publishes and what matters.
+@kohli2021important analyze the factors that keep marketing scholars from studying
+important marketing issues (among them evaluation systems that reward publication
+counts in a few outlets) and propose changes for journals, schools, and doctoral
+programs. @jedidi2021 build an index of the practical relevance of academic marketing
+articles. @stremersch2007quest, studying articles in five major marketing journals
+from 1990 to 2002, find that citations depend more on *what is said* (quality and
+research domain) and *who says it* (author visibility and self-promotion) than on
+*how it is said*. Domain choice, in other words, is itself a driver of impact.
+
+A useful exercise for students is to build the dataset this section lacks: a list of
+every special issue and call for papers in the top-4 journals, *IJRM*, and *JAMS*,
+with dates and themes, matched to the topic shares of subsequent regular-issue
+articles. @sec-fd-agenda sketches how to estimate the effect of a call on what the
+field publishes.
+
+## Grants and Funders {#sec-fd-grants}
+
+Marketing is less grant-driven than the natural sciences: most marketing research is
+funded by schools through summer support and research budgets (see the offer data in
+@sec-fd-tenure), not by external grants. External money still matters at the margin,
+through foundation and institute research priorities (the Marketing Science Institute
+publishes research priorities and awards grants against them), dissertation awards
+from the professional associations, and, increasingly, data access granted by firms
+and platforms, which works like a grant in kind and steers topics toward the questions
+the data can answer.
+
+The best causal evidence on how funding moves topics comes from outside marketing.
+Using National Institutes of Health data on targeted funding opportunities,
+@myers2020elasticity finds that scientists *can* be induced to change the direction of
+their work, but that moving them even a small distance toward different topics takes a
+large amount of funding in expectation: the switching costs of science are high.
+@hoppe2019topic show that topic choice also interacts with who gets funded: at the NIH,
+proposals on community- and population-level topics had lower award rates than
+proposals on fundamental, mechanistic topics, and topic choice alone accounted for more
+than 20% of the funding gap between Black and white applicants. Two lessons carry over
+to marketing. First, funder priorities move the field slowly, because researchers'
+skills are sticky. Second, they are not neutral: the topics a funder or a data partner
+favors shape which researchers and which kinds of questions advance.
+
+## The Academic Labor Market in Numbers, 2020–2026 {#sec-fd-labor}
+
+The job market is where the field's priorities are priced. This section summarizes six
+recruiting cycles (see the callout at the top of the chapter for what the data are and
+are not).
+
+### Demand: How Many Jobs, and Where {#sec-fd-demand}
+
+@fig-fd-postings counts tenure-track marketing postings by region and cycle. Demand
+was strong in 2021 and 2022, with `r ptot_y(2021)` and `r ptot_y(2022)` postings, as
+schools reopened lines frozen during the pandemic. After `r ptot_y(2023)` in 2023,
+it stayed high in 2024 (`r ptot_y(2024)`) and then fell to `r ptot_y(2025)` in 2025. North American schools account for about three-quarters of
+postings in every cycle, Asian and European schools for most of the rest.
+
+```{r}
+#| label: fig-fd-postings
+#| fig-cap: "Tenure-track marketing faculty postings by region and recruiting cycle. North America is mostly the United States. The 2020 cycle (pandemic) was recorded differently and is not comparable; the 2026 cycle was still open when the data were compiled (late November 2026). Source: aggregated field-internal job-market records (see the callout at the start of the chapter)."
+#| fig-width: 8
+#| fig-height: 4.2
+posts$region <- factor(posts$region, levels = c("Other", "Europe", "Asia", "North America"))
+posts$cycle <- ifelse(posts$year == 2026, "2026*", as.character(posts$year))
+ggplot(posts, aes(cycle, n, fill = region)) +
+  geom_col(width = 0.7) +
+  scale_fill_manual(values = c("North America" = "#2C6E8F", "Asia" = "#E3A33B",
+                               "Europe" = "#7FA65A", "Other" = "#A8A8A8")) +
+  labs(x = "Recruiting cycle (* = in progress)", y = "Postings", fill = NULL) +
+  theme_minimal(base_size = 11) + theme(panel.grid.minor = element_blank())
+```
+
+Non-tenure-track demand has shifted toward teaching. Teaching and clinical postings
+rose from `r ntt$n[ntt$year == 2021 & ntt$type == "Teaching/clinical"]` in 2021 to
+`r ntt$n[ntt$year == 2024 & ntt$type == "Teaching/clinical"]` in 2024 and
+`r ntt$n[ntt$year == 2025 & ntt$type == "Teaching/clinical"]` in 2025, while
+postdoctoral postings fell from a peak of
+`r ntt$n[ntt$year == 2023 & ntt$type == "Postdoc"]` in 2023 to almost none. Part of
+the teaching increase is better labeling: in 2021 and 2022 most non-tenure-track
+postings carried no type at all.
+
+### What Committees Interview For {#sec-fd-fields}
+
+Postings rarely name a subfield, but interview slates reveal one. For each posting
+whose first-round interview slate was reported, @fig-fd-tracks shows the share whose
+slate included at least one consumer-behavior (CB), quantitative (Quant), or strategy
+candidate.
+
+```{r}
+#| label: fig-fd-tracks
+#| fig-cap: "Share of postings with a reported first-round interview slate that interviewed at least one candidate from each subfield. A posting can interview several subfields, so shares sum to more than 100%. The 2026 cycle was in progress. Source: aggregated field-internal job-market records."
+#| fig-width: 8
+#| fig-height: 4
+tl <- rbind(data.frame(year = tr$year, field = "Consumer behavior", share = tr$cb),
+            data.frame(year = tr$year, field = "Quantitative", share = tr$quant),
+            data.frame(year = tr$year, field = "Strategy", share = tr$strat))
+ggplot(tl, aes(year, share, colour = field)) +
+  geom_line(linewidth = 0.9) + geom_point(size = 2) +
+  scale_colour_manual(values = c("#2C6E8F", "#E3A33B", "#B5484B")) +
+  scale_y_continuous(labels = function(x) paste0(round(100 * x), "%"), limits = c(0, 0.85)) +
+  scale_x_continuous(breaks = 2020:2026) +
+  labs(x = "Recruiting cycle", y = "Share of postings interviewing the field", colour = NULL) +
+  theme_minimal(base_size = 11) + theme(panel.grid.minor = element_blank(), legend.position = "top")
+```
+
+The striking change is in **strategy**. In 2021 and 2022, about
+`r pct(tr_y(2021, "strat"))` and `r pct(tr_y(2022, "strat"))` of reported slates
+included a strategy candidate. By 2024 the share was `r pct(tr_y(2024, "strat"))`, and
+it has stayed near a quarter since. Over the same years **quant** demand rose, from
+`r pct(tr_y(2021, "quant"))` of slates in 2021 to `r pct(tr_y(2025, "quant"))` in
+2025, when for the first time it matched consumer behavior
+(`r pct(tr_y(2025, "cb"))`). The supply side moved the same way: the number of
+self-listed strategy candidates fell from a peak of
+`r cand$n[cand$year == 2022 & cand$field == "Strategy"]` in 2022 to
+`r sum(cand$n[cand$year == 2024 & cand$field == "Strategy"])` in 2024 and none
+afterward. Part of this is reporting (strategy candidates may label themselves
+differently or use other channels), but the demand-side drop is too large to be
+reporting alone.
+
+### The Words in the Postings {#sec-fd-keywords}
+
+The text of postings shows which topics committees advertise for.
+@fig-fd-keywords plots the share of postings with descriptive text that mention each
+group of terms.
+
+```{r}
+#| label: fig-fd-keywords
+#| fig-cap: "Share of tenure-track postings (with at least a short text description) that mention each group of terms. AI/ML: AI, artificial intelligence, machine learning, generative, LLM, large language. Analytics: analytics, data science, big data, business intelligence. Digital: digital, e-commerce, social media, platform. The 2026 cycle was in progress. Source: aggregated field-internal job-market records."
+#| fig-width: 8
+#| fig-height: 4
+kl <- rbind(data.frame(year = kw$year, term = "AI / ML", share = kw$ai_ml),
+            data.frame(year = kw$year, term = "Analytics / data science", share = kw$analytics),
+            data.frame(year = kw$year, term = "Digital / platforms", share = kw$digital))
+ggplot(kl, aes(year, share, colour = term)) +
+  geom_line(linewidth = 0.9) + geom_point(size = 2) +
+  scale_colour_manual(values = c("#B5484B", "#2C6E8F", "#7FA65A")) +
+  scale_y_continuous(labels = function(x) paste0(round(100 * x), "%")) +
+  scale_x_continuous(breaks = 2021:2026) +
+  labs(x = "Recruiting cycle", y = "Share of postings mentioning", colour = NULL) +
+  theme_minimal(base_size = 11) + theme(panel.grid.minor = element_blank(), legend.position = "top")
+```
+
+AI and machine learning went from `r pct(kw_y(2021, "ai_ml"), 1)` of postings in 2021
+to `r pct(kw_y(2025, "ai_ml"), 1)` in 2025, a more than six-fold increase over four
+cycles. "Analytics" and "digital" language, by contrast, peaked in 2022
+(`r pct(kw_y(2022, "analytics"))` and `r pct(kw_y(2022, "digital"))`) and has fallen
+since, probably because those skills are now assumed rather than advertised (and,
+for analytics, because some of that teaching demand moved to separate business
+analytics departments). This is the demand-side counterpart of @fig-fd-top4: the
+labor market started asking for AI at the same time as the journals started
+publishing it.
+
+### Supply: What Candidates Bring {#sec-fd-supply}
+
+@tbl-fd-profiles summarizes the self-reported profiles of candidates by cycle.
+
+```{r}
+#| label: tbl-fd-profiles
+#| tbl-cap: "Self-reported candidate profiles by recruiting cycle (medians unless noted). 'Any publication or R&R' counts publications or revise-and-resubmits at ranked journals. The 2026 cycle was in progress, so interviews, flyouts, and offers are incomplete. Source: aggregated field-internal job-market records."
+pt <- data.frame(
+  Cycle = ifelse(prof$year == 2026, "2026 (partial)", prof$year),
+  N = prof$n,
+  `Any pub. or R&R` = pct(prof$share_any_A_pub_or_RR),
+  Applications = prof$med_apps,
+  `First-round interviews` = prof$med_interviews,
+  Flyouts = prof$med_flyouts,
+  `Offers (mean)` = round(prof$mean_offers, 2),
+  `Post-doc or already faculty` = pct(prof$share_postdoc_or_ap),
+  check.names = FALSE)
+knitr::kable(pt, align = "lrrrrrrr")
+```
+
+Three trends matter for students. First, the **publication bar has risen**: the share
+of candidates reporting at least one publication or R&R rose from
+`r pct(prof$share_any_A_pub_or_RR[prof$year == 2021])` in 2021 to
+`r pct(prof$share_any_A_pub_or_RR[prof$year == 2025])` in 2025. Second, more
+candidates enter the market **after a postdoc or a first faculty job**:
+`r pct(prof$share_postdoc_or_ap[prof$year == 2025])` in 2025, up from essentially none
+in 2021–2022. Third, candidates now apply more selectively (median applications fell
+from about 60 to `r prof$med_apps[prof$year == 2025]` in 2025).
+
+Within the pooled profiles, candidates reporting at least one publication or R&R
+had `r round(fly$est, 1)` more flyouts (standard error `r round(fly$se, 2)`,
+N = `r fly$n`) and `r round(off$est, 2)` more offers (standard error
+`r round(off$se, 2)`, N = `r off$n`) than candidates without one, controlling for
+cycle and subfield. This is a descriptive association, not a causal effect: candidates
+with early publications differ in many other ways. Across subfields, quant candidates
+apply more widely (median `r profa$med_apps[profa$area == "Quant"]` applications
+against `r profa$med_apps[profa$area == "CB"]` for CB) and get more first-round
+interviews, while CB candidates are far more likely to arrive with a publication or
+R&R (`r pct(profa$share_any_A_pub_or_RR[profa$area == "CB"])` against
+`r pct(profa$share_any_A_pub_or_RR[profa$area == "Quant"])`), reflecting the faster
+publication cycle of experimental work.
+
+## Who Goes Where: Hierarchy in Placement {#sec-fd-hierarchy}
+
+Faculty hiring in every field studied so far is steeply hierarchical. Analyzing nearly
+19,000 faculty in three disciplines, @clauset2015hiring find that a small set of
+prestigious departments produces most faculty, that doctoral prestige predicts
+placement better than published rankings, and that placement flows almost entirely
+down the hierarchy. @wapman2022hiring extend this to all tenure-track faculty at
+PhD-granting US universities over 2011–2020: a small minority of universities supplies
+a large majority of faculty in every field, and attrition is markedly higher for
+faculty trained outside the United States or employed by their own doctoral
+university. In marketing, @davis2005doctoral documented how thin and cyclical the
+supply of new PhDs is.
+
+The marketing records show the same structure at the regional level
+(@tbl-fd-flows).
+
+```{r}
+#| label: tbl-fd-flows
+#| tbl-cap: "Where reported placements went, by region of the candidate's doctoral program, 2020–2026 cycles pooled. Shares are within origin. Cells with fewer than five placements are suppressed (shown as a dash). Source: aggregated field-internal job-market records."
+fw <- reshape(flows[, c("origin", "dest", "share")], idvar = "dest", timevar = "origin", direction = "wide")
+names(fw) <- c("Destination", sub("share\\.", "", names(fw)[-1]))
+fw <- fw[order(-fw[["US program"]]), ]
+for (j in 2:ncol(fw)) fw[[j]] <- ifelse(is.na(fw[[j]]), "–", pct(fw[[j]]))
+knitr::kable(fw, row.names = FALSE, align = "lrr")
+```
+
+Candidates from US programs placed `r pct(us_us)` of the time in the United States and
+`r pct(us_asia)` in Asia. Candidates from programs outside the United States placed in
+the United States about half the time (`r pct(nonus_us)`). Over time, Asia's share of
+placements has grown (from `r pct(dper("2020-2022", "Asia"))` in 2020–2022 to
+`r pct(dper("2023-2025", "Asia"))` in 2023–2025) and Europe's has shrunk (from
+`r pct(dper("2020-2022", "Europe"))` to `r pct(dper("2023-2025", "Europe"))`), which
+matches the rise of Asian research universities as employers of US-trained marketing
+PhDs.
+
+A rough proxy for *research intensity* of the destination is whether it also appears
+in the records as a doctoral program sending candidates to the market. By that proxy,
+`r pct(dp("Quant"))` of quant placements, `r pct(dp("CB"))` of CB placements, and only
+`r pct(dp("Strategy"))` of strategy placements went to PhD-granting schools. Together
+with @fig-fd-tracks, this is the clearest sign in the data that the market currently
+pays a premium for some research identities over others.
+
+## Promotion and Tenure {#sec-fd-tenure}
+
+Tenure is where the incentive in @eq-fd-topic is set, because $R_j$ is mostly the
+value of a top-journal publication to a tenure case. @seggie2009promoted measured the
+bar directly. In a census of 337 marketing scholars promoted at the top 70 institutions
+between 1992 and 2006, successful candidates for promotion to associate professor at
+top-10 schools had published 0.57 articles per year in the four leading journals since
+their PhD, against 0.47 at schools ranked 11–40 and 0.26 at schools ranked 41–70. Over
+a six-year clock, that is roughly three to four top-4 articles at a top-10 school.
+
+The offer records give a contemporary view from the other side of the table
+(@tbl-fd-offers).
+
+```{r}
+#| label: tbl-fd-offers
+#| tbl-cap: "Self-reported assistant-professor offers by position orientation, 2022–2026 cycles pooled: nine-month base salary in US dollars (offers in other currencies or on 12-month contracts excluded) and the stated tenure requirement. 'Stated count' is the number of offers that named a number of A-level publications. Cells with fewer than five offers are suppressed. Source: aggregated field-internal job-market records."
+ot <- merge(salo, ten, by = "orient", suffixes = c("", ".ten"))
+ot <- ot[order(-ot$median), ]
+knitr::kable(data.frame(
+  Orientation = ot$orient,
+  `Salary offers` = ot$n,
+  `25th pct.` = k(ot$p25), Median = k(ot$median), `75th pct.` = k(ot$p75),
+  `Tenure bar specified` = pct(ot$share_specified),
+  `Stated count` = ot$n_with_count,
+  `Median A-pubs required` = ot$median_A_required,
+  check.names = FALSE), align = "lrrrrrrr")
+```
+
+Research-oriented (R1) offers had a median base salary of `r k(r1$median)` (middle half
+`r k(r1$p25)` to `r k(r1$p75)`, N = `r r1$n`), compared with `r k(r2$median)` for R2
+and `r k(bal$median)` for balanced research-and-teaching positions. Among R1 offers,
+median salaries barely differ by subfield (`r k(sala$median[sala$area == "Quant"])`
+for quant, `r k(sala$median[sala$area == "CB"])` for CB, and
+`r k(sala$median[sala$area == "Strategy"])` for strategy), so the market prices
+subfields mainly through the *number* of research-intensive interviews and offers, not
+through salary. About `r pct(ten_r1$share_specified)` of R1 offers stated a tenure
+requirement, and among those that named a number, the median was
+`r ten_r1$median_A_required` A-level publications, which is close to the top-school
+benchmark @seggie2009promoted computed two decades earlier.
+
+Economics offers a well-measured comparison. @heckman2020tyranny show that
+publications in the top five economics journals have a large effect on tenure
+decisions and argue that this concentrates power in a handful of editors and
+discourages innovative and long-horizon work. @carddellavigna2013ninefacts document
+rising submissions, falling acceptance rates, and lengthening papers at the same
+journals. Marketing's top-4 rule has the same structure (@sec-history-top4), and the
+productivity rankings of @cheng2003productivity show how easily it becomes a counting
+game. The consequence for topic choice follows from @foster2015tradition and
+@wang2017novelty: when a tenure clock rewards top-journal *counts* within six years,
+the short-run penalty on risky, novel work is decisive, and assistant professors
+rationally ride established bandwagons.
+
+## What This Means for a PhD Student {#sec-fd-students}
+
+The evidence above suggests five rules of thumb. They describe the incentives as they
+are, not as they should be.
+
+1. **Separate the tool from the topic.** Methods that have become *standard*
+   (causal designs, machine learning for measurement) are durable investments: they
+   lower $c_j$ for every later topic. Topics tied to one data source or one
+   technology are bets that pay only while $p_j(n_j)$ is rising.
+2. **Arrive early or arrive with something new.** The bandwagon shape in
+   @fig-fd-top4 means the second wave of papers on a topic faces a higher bar than the
+   first. If a topic is already in every job talk, the contribution must come from a
+   better design, better data, or a new question, not from the topic itself.
+3. **Publish before the market if your area allows it.** Candidates with a publication
+   or R&R had about two more flyouts on average (@sec-fd-supply). The bar has been
+   rising every cycle.
+4. **Read the demand side.** Interview slates (@fig-fd-tracks) and posting language
+   (@fig-fd-keywords) move faster than the journals. A student whose identity falls in
+   a subfield with falling demand should know it early, and can often frame the same
+   research for an adjacent market.
+5. **Keep one durable question.** Fashions decline; the questions that survive (how
+   consumers choose, how firms compete, how marketing creates value) are the ones
+   @sec-history traces across a century. A research identity built around one of
+   them, with the current tools, outlasts any single wave.
+
+## A Research Agenda: Turning This Into a Paper {#sec-fd-agenda}
+
+The descriptive patterns in this chapter could become a paper on the economics of
+topic choice in marketing. The literature on the science of science
+[@fortunato2018science] supplies the methods; marketing supplies unusually clean
+institutional variation. A credible design would have four parts.
+
+- **Measure topics properly.** Replace abstract keywords with full-text topic models
+  or embeddings of every article in the top-4 journals, *IJRM*, and *JAMS* since 1990,
+  using Crossref and OpenAlex metadata and publisher full text where licensed (as
+  @mela2013keyword and @wang2015jcr40 did for single journals).
+- **Use calls for papers as shocks.** Special issues and editorial calls are announced
+  on known dates and with known themes. An event-study design compares the share of
+  *regular-issue* submissions or publications on the called topic before and after the
+  call, against topics that were not called, which separates journal steering from a
+  pre-existing trend. Editorial-term changes give a second source of variation.
+- **Link topics to careers.** Public sources (department placement pages, faculty CVs,
+  ORCID records, dissertation databases, and conference programs) can be scraped to
+  build an open placement and promotion panel: doctoral program, dissertation topic,
+  first placement, and tenure outcome. Program fixed effects then absorb prestige,
+  so the effect of a "trendy" dissertation topic on placement is identified from
+  within-program variation across cohorts. Any such panel must be built only from
+  public, professional information, report aggregates, and avoid re-identifying
+  individuals from crowd-sourced records.
+- **Bring in funding.** Grants and data partnerships can be coded from
+  acknowledgments in full text, and federal awards from public award databases,
+  testing whether marketing shows the high switching costs @myers2020elasticity found
+  in biomedicine.
+
+The value of such a paper is not only descriptive. If special issues move the field,
+journals are choosing the research agenda and should do so deliberately. If trendy
+dissertation topics pay off in placement but not in tenure or long-run citations, the
+market is miscalibrated, and students should know it.
+
+## Key Takeaways {#sec-fd-takeaways}
+
+- The topics and methods that dominate marketing at any moment are an equilibrium of
+  researchers, editors, hiring committees, promotion committees, and funders, and
+  each responds to the others (@eq-fd-topic).
+- In the top-4 journals, AI and machine-learning terms rose from well under 1% of
+  articles before 2019 to about 9% in 2025; causal-design language rose steadily;
+  survey and SEM language nearly disappeared; and replication, preregistration,
+  sustainability, and well-being language grew after 2020 (@fig-fd-top4).
+- Journals steer through editorials and special issues
+  [@chintagunta2016bigdata; @moorman2019challenging; @chandy2021better], and funding
+  moves topics only at high cost [@myers2020elasticity].
+- On the job market, 2021–2022 demand was high, quant demand has caught up with
+  consumer behavior, strategy demand has fallen from nearly half of interview slates
+  to about a quarter, and AI language in postings rose six-fold from 2021 to 2025.
+- The publication bar for job-market candidates is rising, more candidates arrive via
+  a postdoc, and a publication or R&R is associated with about two extra flyouts.
+- Placement is hierarchical and increasingly global, with Asia's share of placements
+  rising [@clauset2015hiring; @wapman2022hiring].
+- Tenure at research schools still means roughly four top-journal articles in six
+  years [@seggie2009promoted], which makes riding established bandwagons the rational
+  strategy for untenured faculty and makes risky novelty the exception
+  [@foster2015tradition; @wang2017novelty].
