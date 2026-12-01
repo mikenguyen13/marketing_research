@@ -80,10 +80,31 @@ jobs:
   # _quarto.yml make every page name this copy as canonical; Posit readers are
   # not redirected. Publishes the committed _book (no render), so both hosts
   # always carry the same files.
-  github-pages:
+  #
+  # Upload and deploy run as separate jobs. With both steps in one job,
+  # deploy-pages intermittently listed the artifact before it was visible
+  # ("No artifacts named github-pages"), and a rerun then saw two copies
+  # ("Multiple artifacts named github-pages"). A job boundary avoids both.
+  github-pages-build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload committed _book
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _book
+
+  github-pages:
+    needs: github-pages-build
+    runs-on: ubuntu-latest
+    permissions:
       pages: write
       id-token: write
     concurrency:
@@ -93,17 +114,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v5
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload committed _book
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: _book
-
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
