@@ -227,9 +227,13 @@ design; field validation of a lab effect.
 - **[F]** Hsee, Christopher K., Fang Yu, Jiao Zhang, and Yan Zhang (2003), "Medium Maximization," *Journal of Consumer Research*, 30(1), 1–14. [doi:10.1086/374702](https://doi.org/10.1086/374702). *Reading:* consumers maximize a meaningless intermediate currency (points, miles) rather than the outcome it buys.
 - **[F]** Schwarz, Norbert (2004), "Metacognitive Experiences in Consumer Judgment and Decision Making," *Journal of Consumer Psychology*, 14(4), 332–348. [doi:10.1207/s15327663jcp1404_2](https://doi.org/10.1207/s15327663jcp1404_2). *Reading:* the metacognitive turn: ease of retrieval is itself information, independent of what is retrieved.
 - **[F]** Purohit, Devavrat, and Joydeep Srivastava (2001), "Effect of Manufacturer Reputation, Retailer Reputation, and Product Warranty on Consumer Judgments of Product Quality: A Cue Diagnosticity Framework," *Journal of Consumer Psychology*, 10(3), 123–134. [doi:10.1207/s15327663jcp1003_1](https://doi.org/10.1207/s15327663jcp1003_1). *Reading:* cue diagnosticity: which quality signal dominates when manufacturer reputation, retailer reputation, and warranty conflict.
+- **[R]** Spiller, Stephen A. (2026), "Widely Used Measures of Overconfidence Are Confounded with Ability," *Management Science*, Articles in Advance. [doi:10.1287/mnsc.2024.05184](https://doi.org/10.1287/mnsc.2024.05184). *Canonical (frontier):* shows analytically that several commonly used overconfidence measures still carry ability after accounting for performance, so many "correlates of overconfidence" may be correlates of ability; read it before using any bias score as a dependent or independent variable (@sec-cb-overconfidence-ability).
 
 **Debate:** Are heuristics evidence of irrationality or of ecologically rational,
 fast-and-frugal cognition? How much do biases survive market discipline and learning?
+When a bias is *measured* as the gap between a self-assessment and a score, how much of
+that gap is bias and how much is the person knowing something about themselves that the
+score missed?
 
 ### Week 5 — Behavioral Decision Theory: Prospect Theory, Framing, and Mental Accounting
 
@@ -693,6 +697,85 @@ produces overly narrow subjective confidence intervals, regardless of expertise.
 
 These biases are not laboratory curiosities; they are the raw material of behavioral
 pricing and persuasion that the rest of the chapter exploits.
+
+### Measuring a Bias: Overconfidence and the Ability Confound {#sec-cb-overconfidence-ability}
+
+Overconfidence is one bias that consumer and managerial research measures as a
+*difference score*: a person's estimate of their own score minus their actual score
+(**overestimation**), or their estimated rank minus their actual rank
+(**overplacement**). The score is then correlated with something else. Proposed
+correlates include narcissism, social status, low task anxiety, saving, and planning.
+The implicit claim in such work is that the association reflects the *bias*, not the
+person's ability, because performance has been accounted for.
+
+@spiller2026overconfidence argues that several typical measures cannot support this claim, and the
+argument rests on two properties that are easy to state and easy to overlook. First,
+**performance is an imperfect measure of ability**. A test score is ability plus noise,
+so controlling for the score does not control for ability. Second, **a sensible
+self-evaluation should load on ability, not only on performance**. Performance is
+ambiguous to the person who produced it, so a Bayesian self-assessor blends what they
+saw on this task with a prior belief about how able they are, and that prior carries
+real information about ability. Put together: among people with the *same* score, the
+more able ones will, on average, rate themselves higher, because their score
+understates them and they partly know it. The measured "overconfidence" is then a
+signal of ability. Any trait that is correlated with ability will appear to predict
+overconfidence even if it has no effect on bias at all.
+
+A stylized version makes the mechanism concrete. Let ability be $A$, performance
+$P = A + e$, and a prior belief about one's ability $m = A + v$. A self-estimate of
+performance that shrinks toward the prior, $S = \lambda m + (1-\lambda)P$, gives
+measured overestimation
+$$
+O = S - P = \lambda\,(m - P) = \lambda\,(v - e).
+$$ {#eq-cb-overest}
+On average nobody here is biased: $\mathbb{E}[O]=0$. But conditional on $P$, the error
+$e$ is negatively related to $A$ (a high score with low ability takes a lucky draw), so
+$O$ rises with ability among people with the same score. The simulation below builds
+this world, where a trait $Z$ correlates with ability and *by construction* has no
+effect on bias. It then runs the two analyses that the literature typically runs.
+
+```{r}
+#| label: tbl-cb-overconfidence-ability
+#| tbl-cap: "Simulated overconfidence data in which no one is biased on average and the trait Z has no effect on bias. Row 1 regresses measured overestimation on Z, controlling for performance; row 2 regresses a second, independent performance draw on measured overestimation, controlling for the first. Both coefficients are positive, matching the two patterns that Spiller (2026) reports in reanalyses of published data."
+#| code-fold: true
+set.seed(2026)
+n      <- 20000
+A      <- rnorm(n)                    # latent ability
+Z      <- 0.6 * A + rnorm(n, sd = 0.8) # a trait correlated with ability only
+P1     <- A + rnorm(n)                # observed performance, round 1
+P2     <- A + rnorm(n)                # independent performance, round 2
+m      <- A + rnorm(n, sd = 0.7)      # prior belief about own ability
+lambda <- 0.5                         # weight on the prior
+S      <- lambda * m + (1 - lambda) * P1  # self-estimated performance
+O      <- S - P1                      # measured "overestimation"
+
+f1 <- summary(lm(O ~ Z + P1))$coefficients["Z", ]
+f2 <- summary(lm(P2 ~ O + P1))$coefficients["O", ]
+knitr::kable(
+  data.frame(
+    Analysis    = c("Trait Z predicts overestimation (controlling for P1)",
+                    "Overestimation predicts later performance P2 (controlling for P1)"),
+    Coefficient = round(c(f1["Estimate"], f2["Estimate"]), 3),
+    t           = round(c(f1["t value"], f2["t value"]), 1)
+  ),
+  row.names = FALSE
+)
+```
+
+Both "findings" in @tbl-cb-overconfidence-ability are artifacts of ability. This
+matches what @spiller2026overconfidence finds when reanalyzing published data:
+measured overconfidence predicts *subsequent* performance, as it should if it partly
+signals ability, and some published associations between overconfidence and other
+constructs can be explained by ability alone. The paper closes with recommendations
+for reducing such mistaken inferences. The general lesson for a consumer-behavior
+seminar is that **a bias defined as a gap between belief and outcome inherits every
+problem of the outcome as a measure**. Before a correlate of a bias is read as a cause
+or consequence of the bias, the analysis has to rule out that differences in ability
+are a sufficient explanation. The same logic applies to subjective-versus-objective
+knowledge gaps, the better-than-average effect, and miscalibration scores built from
+the same ingredients (an extension of the argument, not a result of the paper), and it
+connects to the measurement-validity argument in
+@sec-cvv-econometric-bridge.
 
 ## Prospect Theory and Behavioral Pricing
 
