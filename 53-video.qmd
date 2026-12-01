@@ -673,6 +673,51 @@ deserve emphasis:
 3. **Generated-feature error.** As stressed above, every creative feature is a model output; validation and
    second-stage discipline are prerequisites, not niceties.
 
+### Coding a Story Construct with a Multimodal LLM {#sec-video-llm-narrativeness}
+
+The first pitfall above has a sharp field illustration. @bai2026narrativejourney study 454
+short-video ads for health insurance on Douyin. Story-based ads won on the platform's own
+metric, with click-through of 4.70% against 4.56%. They lost on the metric the insurer
+cared about: 1.41% of their clicks became purchases, against 1.50% for fact-based ads. A
+creative-analytics model trained on engagement would have recommended the wrong ads. The
+same paper is also a compact template for turning a *construct* from the advertising
+literature into a video feature, and its online appendix documents each step.
+
+**Start from a published construct, not a vibe.** Narrativeness is scored on the 0–3
+component scale of @deighton1989drama: one point for a plot (events unfolding over time,
+with disruption or resolution), one for characters (agents who act within the story),
+and one for the *absence* of direct address to the viewer. A pitch spoken to the camera
+loses the third point however much story it contains. A holistic 1–10 rating is kept as
+a robustness measure.
+
+**Let the vision stack feed the language model, not replace it.** Video runs at 24 frames
+per second over 70,366 seconds in total. The pipeline keeps one frame per second, detects
+and tracks faces (dlib's HOG detector), separates the main speaker from background audio,
+diarizes speakers, and transcribes the speech. The model that does the scoring
+(DeepSeek-V3, chosen for Chinese-language performance) receives the transcript plus a
+single visual fact, the number of people detected. Its prompt tells it to use that count
+to judge whether there are characters. The design point is economical. The visual stream
+contributes the one piece of evidence that text cannot carry, and everything else is left
+to the transcript.
+
+**Validate against humans at the level you will use the measure.** Two trained coders
+labeled each ad narrative only if both plot and characters were present. They agreed on
+98% of ads (Cohen's $\kappa = .93$). Dichotomized at a score of 2 or more, the LLM's 0–3
+scale reached precision .945, recall 1.000 and F1 .972 against that benchmark, with an ROC
+AUC of .978. The 1–10 scale, cut at 6, scored F1 .944 and AUC .966. Scores from GPT-4o and
+GPT-3.5 were highly correlated with DeepSeek's. Two cautions apply when copying the
+recipe. First, the thresholds were chosen by the analyst, so the reported F1 is a
+best-case figure. Second, the human benchmark is binary while the regressions use the
+graded score, so the validation covers the cut, not the steps within the scale. The
+general logic is in @sec-llm-extraction and @sec-tad-llm-film-coding.
+
+The other creative controls follow the house vocabulary in @fig-vid-features. They are
+topic entropy from a four-topic LDA on the transcripts, chosen with `ldatuning`, and seven
+facial-emotion probabilities from a CNN applied to each sampled frame. Because narrativeness
+is *chosen* by the advertiser and the audience is *chosen* by the platform's algorithm,
+the measure is a regressor that needs an identification strategy, not just a validation
+table. @sec-causal-sequential-selection takes that up.
+
 ## Industry and Production Practice {#video-industry}
 
 How video is analyzed in production differs from the research idealization in ways the analyst should

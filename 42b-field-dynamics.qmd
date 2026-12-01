@@ -9,6 +9,9 @@ pct <- function(x, d = 0) paste0(formatC(100 * x, format = "f", digits = d), "%"
 k <- function(x) paste0("$", formatC(x / 1000, format = "f", digits = 0), "k")
 
 top4 <- fd("top4_keyword_counts.csv")
+waves <- fd("top4_waves_1975_2025.csv")
+audit <- fd("top4_waves_precision_audit.csv")
+coverage <- fd("top4_abstract_coverage.csv")
 posts <- fd("labor_postings_region.csv")
 tracks <- fd("labor_interview_tracks.csv")
 kw <- fd("labor_posting_keywords.csv")
@@ -64,8 +67,9 @@ to the others.
 @sec-history-sociology sketches this social structure in words. This chapter puts
 numbers on it. It asks four questions, each with data:
 
-1. **Topics and methods.** How has what the top-4 journals publish actually shifted
-   since 2000 (@sec-fd-bibliometrics)?
+1. **Topics and methods.** Which topic and method paradigms have come and gone in the
+   top-4 journals since 1975, when did each peak, and where is the field now
+   (@sec-fd-waves, @sec-fd-bibliometrics)?
 2. **Gatekeepers.** How do journals, editors, and funders steer that shift
    (@sec-fd-journals, @sec-fd-grants)?
 3. **The labor market.** What do hiring committees ask for, whom do they interview,
@@ -155,6 +159,308 @@ published. Taken together, the model predicts the hump-shaped bandwagon that the
 bibliometric data below show for several topics, and it says where to be on the hump:
 early enough that $p_j$ is still rising, with entry costs $c_j$ that are an investment
 (a durable skill) rather than a sunk cost tied to one topic.
+
+## Two Timelines: Topic Paradigms and Method Paradigms, 1975–2025 {#sec-fd-waves}
+
+Ask a senior marketing scholar how the field has changed and the answer usually comes
+as a sequence of eras. On the *topic* side: scanner data and promotions in the 1980s,
+satisfaction, service quality, and relationships in the 1990s, the internet at the turn
+of the century, word of mouth and social media after 2008, then platforms, privacy,
+sustainability, and now artificial intelligence. On the *method* side: conjoint
+analysis and structural equation models in the 1970s and 1980s, logit choice models
+from 1983, game theory, hierarchical Bayes in the 2000s, structural models, and then
+field experiments, quasi-experimental causal designs, machine learning, text as data,
+and large language models. This section documents both sequences with the same
+measure, so that each "era" can be dated rather than remembered.
+
+**Measure.** For each wave, a set of terms (listed in @tbl-fd-topic-waves and
+@tbl-fd-method-waves) is searched in the titles and abstracts of research articles in
+*JM*, *JMR*, *Marketing Science*, and *JCR* published 1975–2025 (OpenAlex, articles
+with an indexed abstract, N = `r format(sum(unique(waves[, c("year", "total")])$total), big.mark = ",")`).
+The wave's *intensity* in year $t$ is its share of articles over the five-year window
+centered on $t$,
+
+$$
+s_{w,t} \;=\; \frac{\sum_{\tau=t-2}^{t+2} n_{w,\tau}}{\sum_{\tau=t-2}^{t+2} N_{\tau}},
+$$ {#eq-fd-wave}
+
+where $n_{w,\tau}$ counts articles matching wave $w$ in year $\tau$ and $N_\tau$ counts
+all articles (windows are truncated at 1975 and 2025). A wave's *peak* is the year that
+maximizes $s_{w,t}$. A wave is classified as *declined* if its 2021–2025 share is less
+than half its peak share, as *rising* if it peaks in 2021 or later, and as a
+*plateau* otherwise.
+
+```{r}
+#| label: fig-fd-waves
+#| fig-cap: "Life cycles of topic and method waves in the top-4 marketing journals, 1975–2025. Each row is one wave; color shows its five-year rolling share of articles (@eq-fd-wave) relative to that wave's own maximum, so every row runs from pale (absent) to dark (its peak), and the dot marks the peak year. Rows are ordered by peak year within each panel. Absolute peak shares and the search terms are in @tbl-fd-topic-waves and @tbl-fd-method-waves. Source: OpenAlex, JM, JMR, Marketing Science, and JCR research articles with an indexed abstract, queried 29 November 2026."
+#| fig-width: 9.5
+#| fig-height: 9
+wv <- do.call(rbind, lapply(split(waves, waves$wave), function(d) {
+  d <- d[order(d$year), ]
+  roll <- function(x) sapply(seq_along(x), function(i) sum(x[max(1, i - 2):min(length(x), i + 2)]))
+  d$s <- roll(d$n) / roll(d$total)
+  d$rel <- d$s / max(d$s)
+  d$peak <- d$year[which.max(d$s)]
+  d
+}))
+ord <- unique(wv[order(wv$kind, wv$peak), c("kind", "wave", "peak")])
+wv$wave <- factor(wv$wave, levels = rev(ord$wave))
+wv$kind <- factor(wv$kind, levels = c("Topic", "Method"),
+                  labels = c("Topic paradigms", "Method paradigms"))
+pk <- unique(wv[, c("kind", "wave", "peak")])
+ggplot(wv, aes(year, wave, fill = rel)) +
+  geom_tile(height = 0.9) +
+  geom_point(data = pk, aes(x = peak, y = wave), inherit.aes = FALSE, size = 1.6, colour = "white") +
+  facet_grid(kind ~ ., scales = "free_y", space = "free_y") +
+  scale_fill_gradient(low = "#F2F5F7", high = "#1F4E66", labels = function(x) paste0(round(100 * x), "%"),
+                      name = "Share relative to the wave's own peak",
+                      guide = guide_colourbar(title.position = "top", barwidth = unit(6, "cm"))) +
+  scale_x_continuous(breaks = seq(1975, 2025, 5), expand = c(0, 0)) +
+  labs(x = NULL, y = NULL) +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid = element_blank(), strip.text = element_text(face = "bold"),
+        legend.position = "bottom", axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+#| label: wave-stats
+#| include: false
+wstat <- do.call(rbind, lapply(split(wv, as.character(wv$wave)), function(d) {
+  recent <- d$year >= 2021
+  data.frame(wave = as.character(d$wave[1]), kind = as.character(d$kind[1]), N = sum(d$n),
+             peak = d$peak[1], peak_share = max(d$s),
+             recent_share = sum(d$n[recent]) / sum(d$total[recent]))
+}))
+wstat$status <- ifelse(wstat$peak >= 2021, "Rising",
+                  ifelse(wstat$recent_share < 0.5 * wstat$peak_share, "Declined", "Plateau"))
+ws <- function(w, v) wstat[wstat$wave == w, v]
+wtab <- function(kind, info) {
+  d <- merge(info, wstat[wstat$kind == kind, ], by = "wave", sort = FALSE)
+  d <- merge(d, audit[, c("wave", "on_topic")], by = "wave", sort = FALSE)
+  d <- d[order(d$peak), ]
+  data.frame(Wave = d$wave, Trigger = d$trigger, `Landmark work` = d$landmark,
+             `Search terms` = d$terms, Articles = d$N, `Peak (5-yr)` = d$peak,
+             `Share at peak` = pct(d$peak_share, 1), `Share 2021–25` = pct(d$recent_share, 1),
+             Status = d$status, `On-topic (of 10 sampled)` = d$on_topic, check.names = FALSE)
+}
+```
+
+### Topic Paradigms {#sec-fd-topic-waves}
+
+```{r}
+#| label: tbl-fd-topic-waves
+#| tbl-cap: "Topic paradigms in the top-4 marketing journals, 1975–2025, ordered by peak year. Peak and shares use the five-year rolling measure in @eq-fd-wave; 'Share 2021–25' is the pooled share of 2021–2025 articles. Status: declined (2021–25 share below half the peak share), plateau, or rising (peak in 2021 or later). Landmark works are examples that opened or defined the wave, not a census. Source: OpenAlex."
+topic_info <- data.frame(
+  wave = c("Scanner data & promotions", "Satisfaction & service quality",
+           "Relationships, market orientation & CLV", "Internet & e-commerce",
+           "Word of mouth & social media", "Mobile & smartphones", "Privacy & personal data",
+           "COVID-19 & pandemic", "Platforms & sharing economy", "Sustainability & well-being",
+           "AI as a phenomenon"),
+  trigger = c("UPC checkout scanners and household panels", "Quality movement; services economy",
+              "Customer databases; loyalty programs", "Commercial web (1994 onward)",
+              "Online reviews, blogs, social networks", "Smartphones and location data",
+              "Behavioral targeting; GDPR and app-tracking rules", "2020 pandemic shock",
+              "Two-sided platforms, gig and sharing economy", "Climate and well-being agendas; journal calls",
+              "Algorithms, chatbots, and generative AI in markets"),
+  landmark = c("@guadagni1983logit", "@parasuraman1988servqual",
+               "@kohli1990; @morganhunt1994; @gupta2004valuing", "@hoffman1996hypermedia",
+               "@godes2004; @chevalier2006effect; @trusov2009effects", "@ghose2019mobile",
+               "@goldfarb2011privacy", "–", "@rochet2003platformcompetiti",
+               "@white2019; @chandy2021better", "@huang2021aiframework"),
+  terms = c("scanner data/panel, sales/price promotion, coupon(s)",
+            "customer/consumer satisfaction, service quality",
+            "relationship marketing, market orientation, CRM, customer lifetime value, customer equity",
+            "internet, e-commerce, electronic commerce, world wide web, online shopping/retailer",
+            "word of mouth, social media, online reviews, user-generated, social network",
+            "mobile, smartphone(s), mobile app", "privacy, personal data, data protection",
+            "COVID(-19), pandemic, coronavirus",
+            "two-sided, sharing economy, gig economy, platform economy, digital/online platform(s), online marketplace(s)",
+            "sustainability, sustainable, climate, well-being",
+            "artificial intelligence, chatbot(s), algorithm aversion, robots, LLM, generative AI, ChatGPT"))
+knitr::kable(wtab("Topic paradigms", topic_info), align = "lllllrrrrlr")
+```
+
+Read top to bottom, the table is the field's topical history in one place.
+
+- **Scanner data and promotions** (peak `r ws("Scanner data & promotions", "peak")`,
+  `r pct(ws("Scanner data & promotions", "peak_share"), 1)` of articles) is the first
+  data-driven wave. Checkout scanners gave researchers household-level purchase
+  histories, and @guadagni1983logit showed what to do with them. The wave has since
+  `r tolower(ws("Scanner data & promotions", "status"))` to
+  `r pct(ws("Scanner data & promotions", "recent_share"), 1)`: scanner data did not
+  disappear, it stopped being news.
+- **Satisfaction, service quality, relationships, and customer value** dominate the
+  1990s and early 2000s, built on @parasuraman1988servqual, the market-orientation
+  construct of @kohli1990, the commitment-trust theory of @morganhunt1994, and the
+  customer-valuation work of @gupta2004valuing. All three have declined below half
+  their peak shares.
+- **The internet** wave (peak `r ws("Internet & e-commerce", "peak")`) followed the
+  commercial web [@hoffman1996hypermedia] and faded as "online" stopped being a
+  separate topic.
+- **Word of mouth and social media** is the wave the field still lives in. It rose
+  from almost nothing before 2005 to
+  `r pct(ws("Word of mouth & social media", "peak_share"), 1)` of articles at its peak
+  and is still at `r pct(ws("Word of mouth & social media", "recent_share"), 1)` in
+  2021–2025 [@godes2004; @chevalier2006effect; @trusov2009effects]. **Mobile** had a
+  shorter wave that peaked in `r ws("Mobile & smartphones", "peak")`.
+- **Platforms, privacy, sustainability and well-being, and AI** are the current
+  frontier: all four peak in or after 2021. AI as a *subject* of marketing research
+  [@huang2021aiframework] was `r pct(ws("AI as a phenomenon", "recent_share"), 1)` of
+  2021–2025 articles, with most of that in 2025. COVID-19 produced a short, sharp
+  burst, as an unanticipated shock should.
+
+### Method Paradigms {#sec-fd-method-waves}
+
+```{r}
+#| label: tbl-fd-method-waves
+#| tbl-cap: "Method paradigms in the top-4 marketing journals, 1975–2025, ordered by peak year. Measures and status as in @tbl-fd-topic-waves. A decline means the method is named less often in titles and abstracts; it can mean the method was displaced or that it became standard enough not to advertise. Source: OpenAlex."
+method_info <- data.frame(
+  wave = c("Conjoint analysis", "Surveys & SEM", "Logit & choice models",
+           "Structural & dynamic models", "Game theory", "Bayesian & hierarchical Bayes",
+           "Field experiments & A/B tests", "Machine learning", "Mediation & process tests",
+           "Text & unstructured data", "Quasi-experiments (DiD, RD, synthetic control)",
+           "LLMs & generative AI"),
+  trigger = c("Mathematical psychology; product design", "LISREL software; latent constructs",
+              "Scanner panels; McFadden's random utility", "Empirical IO; computing power",
+              "Industrial organization theory", "MCMC and the Gibbs sampler",
+              "Online platforms run experiments at scale", "Large data; prediction tools",
+              "Behavioral demand for mechanism evidence", "Digital text, images, and reviews",
+              "Credibility revolution in economics", "Pretrained language models (2022 onward)"),
+  landmark = c("@green1978conjoint", "@fornell1981a", "@guadagni1983logit",
+               "@berry1995automobile; @chintagunta2006structural", "@moorthy1985",
+               "@allenby1998heterogeneity; @rossi2003bayesian", "@Gordon_2017",
+               "@wager2018estimatioinference", "@baron1986moderator; @zhao2010mediation",
+               "@netzer2012; @berger2020uniting", "–", "@li2024perceptual"),
+  terms = c("conjoint", "structural equation, LISREL, confirmatory factor, partial least squares, covariance structure",
+            "logit, choice model(s), discrete choice, brand choice",
+            "structural model/estimation, dynamic structural, dynamic programming, forward-looking consumers, random coefficients",
+            "game theory, game-theoretic, Nash equilibrium, subgame",
+            "Bayesian, hierarchical Bayes, MCMC, Gibbs sampler",
+            "field experiment(s), randomized controlled, A/B test(s)",
+            "machine learning, deep learning, neural network(s), random forest",
+            "mediation, mediating, mediated, moderated mediation",
+            "text analysis/mining, natural language processing, topic model, unstructured data, image data",
+            "difference-in-differences, regression discontinuity, synthetic control, natural experiment, quasi-experiment(al)",
+            "large language model(s), LLM(s), GPT, generative AI, ChatGPT"))
+knitr::kable(wtab("Method paradigms", method_info), align = "lllllrrrrlr")
+```
+
+The method sequence is sharper than the topic sequence, and it matches the story the
+field tells about itself.
+
+- **The measurement era (1970s–1980s).** Conjoint analysis
+  [@green1978conjoint] peaks in `r ws("Conjoint analysis", "peak")` and structural
+  equation models [@fornell1981a] in `r ws("Surveys & SEM", "peak")`. Both are now near
+  zero in top-4 abstracts (`r pct(ws("Surveys & SEM", "recent_share"), 1)` for SEM),
+  having moved to other outlets and into routine practice.
+- **The choice-model era (1983–2000s).** After @guadagni1983logit, logit and choice
+  models reached `r pct(ws("Logit & choice models", "peak_share"), 1)` of articles at
+  their `r ws("Logit & choice models", "peak")` peak, the highest peak of any method
+  wave in the fifty years covered. Game theory [@moorthy1985] and structural models
+  [@berry1995automobile; @chintagunta2006structural] peak around the turn of the
+  century.
+- **The Bayesian era (late 1990s–early 2010s).** Hierarchical Bayes
+  [@allenby1998heterogeneity; @rossi2003bayesian] climbs through the 2000s and peaks in
+  `r ws("Bayesian & hierarchical Bayes", "peak")` at
+  `r pct(ws("Bayesian & hierarchical Bayes", "peak_share"), 1)`; by 2021–2025 it is at
+  `r pct(ws("Bayesian & hierarchical Bayes", "recent_share"), 1)`. This matches
+  @mela2013keyword, who found that "hierarchical Bayes," like "game theory," had become
+  steadily more popular as a *Marketing Science* keyword up to 2012.
+- **The causal era (2010s–now).** Field experiments and A/B tests [@Gordon_2017] rise
+  to `r pct(ws("Field experiments & A/B tests", "recent_share"), 1)` of 2021–2025
+  articles, and quasi-experimental designs to
+  `r pct(ws("Quasi-experiments (DiD, RD, synthetic control)", "recent_share"), 1)`,
+  both still near their peaks. On the behavioral side, mediation and process evidence
+  [@baron1986moderator; @zhao2010mediation] is the largest method wave of all in
+  2021–2025 (`r pct(ws("Mediation & process tests", "recent_share"), 1)`).
+- **The machine-learning and AI era (2019–now).** Machine learning, text and
+  unstructured data [@netzer2012; @berger2020uniting], and causal machine learning
+  [@wager2018estimatioinference] arrive after 2015. Large language models appear in
+  top-4 abstracts only in 2024 and 2025 [@li2024perceptual], so the current wave is
+  at its very start.
+
+Three regularities stand out across both timelines. First, **waves are tied to new
+data or new tools**: scanners, the web, social platforms, smartphones, MCMC, online
+experimentation, and pretrained language models each open a wave, which is the
+"new data and business problems" mechanism @mela2013keyword identified. Second,
+**method waves are replaced while topic waves accumulate**: logit, hierarchical Bayes,
+and structural models fell as advertised methods as causal designs rose, while social
+media did not fall when platforms and AI arrived. Third, **a decline in the measure
+often means absorption, not abandonment**: a method that every quantitative paper now
+uses (a logit, a Bayesian estimator) no longer earns a place in the abstract. The
+waves are therefore best read as the history of what was *new* and worth signaling,
+which is exactly what the job market and tenure incentives in the rest of this
+chapter reward.
+
+### How Solid Are These Numbers? {#sec-fd-waves-validity}
+
+Every number in @fig-fd-waves, @tbl-fd-topic-waves, and @tbl-fd-method-waves is a count
+of published articles, so the timelines are empirical rather than impressionistic. A
+count is only as good as what it counts, however, and three checks show where these
+counts can and cannot be trusted.
+
+**1. Coverage.** The denominator is the set of top-4 research articles whose abstract
+OpenAlex indexes. @tbl-fd-coverage compares it with all top-4 research articles by
+decade. Coverage is about two-thirds in the 1970s and 80–90% from the 1980s on, so
+the earliest years are measured less precisely, but no decade is missing and the
+shares are not driven by a coverage break.
+
+```{r}
+#| label: tbl-fd-coverage
+#| tbl-cap: "Abstract coverage of top-4 research articles (JM, JMR, Marketing Science, JCR) in OpenAlex, by decade. 'All articles' counts every research article; 'With abstract' counts those with an indexed abstract, which form the denominator of every share in this section. The 2020s cover 2020–2025. Source: OpenAlex."
+cv <- transform(coverage, decade = paste0(floor(year / 10) * 10, "s"))
+cv <- aggregate(cbind(all_articles, with_abstract) ~ decade, cv, sum)
+knitr::kable(data.frame(Decade = cv$decade, `All articles` = format(cv$all_articles, big.mark = ","),
+                        `With abstract` = format(cv$with_abstract, big.mark = ","),
+                        Coverage = pct(cv$with_abstract / cv$all_articles),
+                        check.names = FALSE), align = "lrrr")
+```
+
+**2. Precision.** A keyword can match a paper that is not about the wave (a JCR article
+that mentions "platforms" in passing, a strategy paper about "sustainable" advantage).
+To measure how often that happens, a random sample of ten matched articles was drawn
+for every wave (with fixed, recorded seeds, so the samples are reproducible) and each
+title was coded as on-topic or not. The last column of @tbl-fd-topic-waves and
+@tbl-fd-method-waves reports the result. Across the
+`r nrow(audit)` waves, `r round(100 * mean(audit$on_topic) / 10)`% of sampled matches
+are on topic. Precision is high (8–9 of 10) for scanner data, satisfaction,
+relationships, privacy, AI, conjoint, SEM, logit, game theory, Bayesian methods,
+field experiments, quasi-experiments, text, and LLMs. It is moderate (6–7 of 10) for
+the internet, social media, mobile, platforms, structural models, mediation, and
+machine learning, and lowest for sustainability and well-being (5 of 10), where
+"sustainable" and "well-being" often appear in passing. A broad first version of the
+platform query ("platforms," "marketplace") scored only 4 of 10 and was replaced by
+the narrower terms in the table, which score 6. Part of the remaining error is
+mechanical: `r sum(audit$nonresearch)` of the `r 10 * nrow(audit)` sampled records are
+non-research front matter (*Marketing Science*'s "Focus on Authors" notes) that
+OpenAlex labels as articles.
+
+What matters for a timeline is not the level of precision but whether false matches
+change over time. They plausibly do not for the high-precision waves, so their peaks
+and declines can be read at face value. For the moderate- and low-precision waves the
+direction of change is informative but the levels are inflated; the sustainability
+and well-being series in particular should be read as an upper bound.
+
+**3. Breadth.** The same queries were run on four second-tier journals (*IJRM*,
+*JAMS*, *JCP*, and *Journal of Retailing*). OpenAlex indexes abstracts for only
+about 1,800 of their articles over fifty years, almost none before 2009, which is too
+thin to date waves. The replication outside the top-4 therefore awaits a full-text
+source (see @sec-fd-agenda).
+
+**Agreement with independent histories.** The timelines agree with the field's own
+hand-built histories where they overlap. @mela2013keyword, using author-supplied
+*Marketing Science* keywords rather than abstracts, find three modeling eras driven by
+new data and rising "game theory" and "hierarchical Bayes" up to 2012, as here.
+@wang2015jcr40, topic-modeling *JCR* full text, document a decline of family decision-making research and a rise of research on
+social identity and influence, consistent with the rise of the word-of-mouth and
+social-media wave here. @huber2014topical give the corresponding topical history of
+*JMR*.
+
+Two waves are too small to tabulate: causal machine learning (8 matching abstracts
+in fifty years) and vector-autoregressive persistence models (11). Both are real
+research programs in marketing but appear mainly in other outlets or are not named in
+top-4 abstracts. Every count in this section can be reproduced from the search terms
+in the tables and the data files in `data/field-dynamics/`.
 
 ## What the Top-4 Journals Published, 2000–2025 {#sec-fd-bibliometrics}
 
@@ -596,6 +902,13 @@ market is miscalibrated, and students should know it.
 - The topics and methods that dominate marketing at any moment are an equilibrium of
   researchers, editors, hiring committees, promotion committees, and funders, and
   each responds to the others (@eq-fd-topic).
+- Topic paradigms run from scanner data and promotions (1980s–1990s) through
+  satisfaction and relationships (1990s–2000s), the internet (around 2000), and word
+  of mouth and social media (after 2008) to platforms, privacy, sustainability, and AI
+  (2020s). Method paradigms run from conjoint and SEM (1970s–1980s) through logit
+  choice models (peak mid-1990s), game theory and structural models, and hierarchical
+  Bayes (peak around 2011) to field experiments, quasi-experiments, machine learning,
+  text, and LLMs (2020s) (@fig-fd-waves, @tbl-fd-topic-waves, @tbl-fd-method-waves).
 - In the top-4 journals, AI and machine-learning terms rose from well under 1% of
   articles before 2019 to about 9% in 2025; causal-design language rose steadily;
   survey and SEM language nearly disappeared; and replication, preregistration,

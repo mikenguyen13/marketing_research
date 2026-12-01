@@ -1131,6 +1131,278 @@ transaction analysis adjusts for self-selection, or the number and sizes of the 
 so this description stays at the level of the design logic.)
 
 
+### Randomize the Page, Not the Ad: Correcting for Algorithmic Delivery and Self-Selection into Clicking {#sec-causal-sequential-selection}
+
+The born-or-made design randomizes the experience whose effect it wants. Platform
+advertising often cannot. The firm can randomize what happens on its own website, but
+it cannot randomize who the platform shows an ad to, and it cannot randomize who clicks.
+A study that wants to know how an ad and a landing page *work together* is then left
+with a randomized treatment crossed with a moderator that is not randomized, observed
+only for a population that sorted itself. @bai2026narrativejourney is a clear worked
+case of that design and of the repair the authors apply.
+
+**The setting.** A leading Chinese health insurer advertises on Douyin, and
+regulation forces the sale to close off the platform, on the insurer's own product page.
+The study covers 16,962,383 ad impressions from the ads in the field experiment (the
+abstract counts 335 of them) and 777,412 click-throughs. Clickers were
+randomly routed to one of two pages. The authors' data show how unevenly, as the rerun
+below describes. The control page carried only facts
+(coverage, benefits, price, a buy button). The treatment page kept all of that and added a
+*customer-experience exemplar*, the story of one buyer from purchase through a claim. In a
+120-person manipulation check, the two pages did not differ in perceived informativeness
+(5.36 against 5.44 on a seven-point scale, $p = .35$), so the page treatment moves
+narrativeness, not information. The ads themselves were scored for *narrativeness*
+by a validated multimodal LLM pipeline (@sec-video-llm-narrativeness). Conversion
+rises from 1.51% to 2.05% when a narrative ad leads to the exemplar page. Neither element
+does anything alone, and the authors scale this to about 8,400 extra policies a month.
+
+**What the randomization identifies, and what it does not.** Index clickers by $i$, write
+$T_i$ for the randomized page and $N_{j(i)}$ for the narrativeness of the ad that brought
+them. The regression everyone wants to run is
+
+$$
+Y_i = \beta_0 + \beta_T T_i + \beta_N N_{j(i)} + \beta_{NT}\, N_{j(i)} T_i + \varepsilon_i ,
+$$ {#eq-ci-synergy}
+
+on clickers only. Because $T_i$ is randomized *after* the click, the slope on $T_i$ within
+any group of clickers is that group's average page effect. Randomization guarantees that
+much. The interaction $\beta_{NT}$, though, compares the page effect across two *groups*,
+the people who clicked narrative ads and the people who clicked factual ones. If the page
+effect $\tau_i$ varies across people, the naive interaction is
+
+$$
+\hat\beta_{NT}^{\text{naive}} \;\to\; \beta_{NT} \;+\;
+\underbrace{\mathbb{E}[\tau_i \mid \text{click}, N{=}1] - \mathbb{E}[\tau_i \mid \text{click}, N{=}0]}_{\text{composition of the clicker pools}} ,
+$$
+
+and the composition term has two independent sources, which @fig-ci-sequential-selection
+draws. The first is **algorithmic delivery**. Narrativeness is a creative choice made
+before launch, and the platform's delivery algorithm decides which users see each ad. If
+the algorithm sends story ads to a different audience, the two clicker pools differ before
+anyone clicks. The second is **self-selection into clicking**. A story ad may attract
+curious browsers, a factual ad people who are already shopping, and a person's purchase
+intent shapes both whether they click and how much a page can move them. Randomizing the
+page touches neither path.
+
+```{mermaid}
+%%| label: fig-ci-sequential-selection
+%%| fig-cap: "Two selection stages before the randomized page. Ad narrativeness is a creative choice, and the platform's algorithm (stage 1) chooses who sees each ad. Users then choose whether to click (stage 2). The product page is randomized only among clickers, so it is clean. The comparison of page effects across ad types, however, compares two self-sorted pools. The sequential correction builds one control term for each stage: a first-stage residual for delivery and an inverse Mills ratio for clicking."
+flowchart LR
+  A["Ad narrativeness<br/>(creative choice)"] --> D["Algorithmic delivery<br/>who sees the ad"]
+  Q["Unobserved ad quality,<br/>audience targeting"] -.-> D
+  Q -.-> A
+  D --> C["Click<br/>(self-selected)"]
+  V["Unobserved purchase<br/>intent"] -.-> C
+  V -.-> Y["Purchase"]
+  C --> R["Random page:<br/>facts vs facts + exemplar"]
+  R --> E["Engagement on page"]
+  E --> Y
+  B["Day-1 budget cap<br/>(stage-1 excluded variable)"] --> A
+  Z["Initial CTR<br/>(stage-2 excluded variable)"] --> C
+```
+
+**The sequential correction.** The authors build one control term per stage and carry
+both into the purchase regression.
+
+1. *Delivery.* A first stage regresses narrativeness on the ad's day-one budget cap, the
+   excluded variable, plus audience and creative controls and day, location, emotion and
+   agency fixed effects. The residual $\hat u_j$ is a control function
+   [@riversvuong1988; @wooldridge2015control]. For the 1–10 narrativeness measure, the
+   budget-cap coefficient is .853 (SE .083), with $R^2 = .91$ across 16,962,383
+   impressions. The impression count flatters this. Both narrativeness and the cap are
+   fixed for each ad, so the first stage is really a cross-section of a few hundred
+   ads, and its ad-clustered $F$ (258 for the binary measure) is the statistic that counts.
+2. *Clicking.* A Heckman-type first stage [@heckman1979sample] models click-through on
+   narrativeness, the controls and $\hat u_j$, with the ad's initial click-through rate as
+   the exclusion restriction (.189, SE .076). Its inverse Mills ratio is $\lambda_i$.
+3. *Purchase.* Among the 777,412 clickers, @eq-ci-synergy is estimated with
+   $\hat u_j$, $\hat u_j \times T_i$ and $\lambda_i$ added. The inverse Mills ratio
+   enters in levels only, without an interaction with $T_i$.
+
+Which correction terms interact with the treatment is the detail most often missed when
+the recipe is copied. The quantity of interest is a difference in *treatment effects*. A
+correction term that enters only in levels shifts the outcome's intercept and leaves the
+slope on $T_i$ for each clicker pool untouched. Because $T_i$ is randomized, it is
+uncorrelated with any level term, so the coefficients on $T_i$ and $N \times T_i$ barely
+move when such a term is added. To clean a treatment-effect contrast, the correction has
+to be allowed to move the treatment effect. The paper does this for delivery: in its
+1–10 robustness table, $\hat u \times T$ is $-.003$ (SE .001) and significant. It does
+not do it for clicking, so the Heckman stage cannot do much to the synergy estimate. The
+rerun of the authors' package below confirms this. The corrected synergy, $N \times T$,
+is .0062 for the binary measure and .001 per point on the 1–10 scale ($p < .01$).
+
+**A simulation that separates the two stages.** @tbl-ci-sequential-sim comes from
+`replication/narrative-congruence/sim.R`. That file builds a synthetic version of the
+journey in which both problems are present by construction. An unobserved ad quality
+raises narrativeness and also steers the ad toward high-intent users. Intent drives
+clicking, purchase and the size of the page effect, and the click and purchase errors are
+correlated. The page is then randomized among clickers. The true synergy is 0.30.
+
+| Estimator | $T$ (truth 0.10) | $N$ (truth 0) | $N \times T$ (truth 0.30) |
+|:---|---:|---:|---:|
+| Naive, clickers only | 0.397 (0.024) | 0.232 (0.032) | 0.503 (0.026) |
+| Corrections in levels only | 0.397 (0.024) | −0.090 (0.074) | 0.503 (0.026) |
+| Stage-1 control function $\times T$ | 0.361 (0.023) | −0.027 (0.049) | 0.299 (0.038) |
+| Both stages $\times T$ (sequential) | 0.094 (0.129) | 0.007 (0.058) | 0.308 (0.042) |
+
+: Monte Carlo means (standard deviations) over 30 simulated campaigns of 300 ads and 300,000 impressions each, about 32,000 clickers per campaign. The data are synthetic and the coefficients are in the units of the simulation, not the paper's. {#tbl-ci-sequential-sim}
+
+Four lessons come out of the table. The naive interaction overstates the synergy by
+about two thirds, even though the page was randomized. Adding $\hat u_j$ and $\lambda_i$
+in levels only repairs the narrativeness coefficient and leaves both treatment coefficients
+exactly where the naive regression put them. Because $T_i$ is randomized, it is
+orthogonal to any term that does not interact with it. (The paper's own Mills ratio is
+in exactly this position.) Each stage repairs a
+different coefficient. In this design, the delivery residual removes the bias in the
+*interaction*, because what differs between story-ad and fact-ad clickers is driven by ad
+quality. The inverse Mills ratio removes the bias in the *main page effect*, because every
+clicker pool has higher intent than the people who saw the ad. The price of the
+repair is precision. The standard deviation of the main effect rises more than fivefold
+once $\lambda_i \times T_i$ enters, because the Mills ratio is identified mainly through
+the probit's nonlinearity and one excluded shifter.
+
+```{r causal-sequential-sim}
+#| eval: false
+#| echo: true
+# Full script: replication/narrative-congruence/sim.R (base R; a few minutes).
+# Core of one replication, after simulating ads (N, B, q, zc) and impressions (v, click):
+s1 <- lm(N ~ B)                                      # stage 1: delivery
+d$u_hat <- resid(s1)[d$ad]
+s2 <- glm(click ~ Narr + u_hat + zc,                 # stage 2: clicking
+          family = binomial(link = "probit"), data = d)
+xb <- predict(s2, type = "link")
+d$imr <- dnorm(xb) / pnorm(xb)
+cl <- d[d$click, ]; cl$Treat <- rbinom(nrow(cl), 1, 0.5)   # post-click randomization
+# ... outcome Y generated with intent- and quality-dependent page effects ...
+lm(Y ~ Treat * Narr, data = cl)                              # naive
+lm(Y ~ Treat * Narr + u_hat * Treat + imr * Treat, data = cl)  # sequential
+```
+
+**The causal forest as a robustness check, and what it can and cannot check.** The
+authors re-estimate the effect with a causal forest [@wager2018estimatioinference;
+@athey2019causalforests] using 2,000 trees, ad-level clusters and package-default tuning
+(confirmed on a case-control subsample of all buyers plus 20,000 non-buyers). In the
+forest, "treatment" means a narrative ad paired with the exemplar page, and every other
+combination is the control. The average effect is .0051, with SE .0030 and 95% interval
+[−.0008, .0110]. Individual CATEs average .0065, and 21% of them are negative. The
+targeting-operator AUTOC of .0073 ($t = 3.71$) says the heterogeneity is real signal
+rather than noise. A multi-arm forest reproduces the 2 × 2 pattern relative to a fact
+ad with a fact page: −.0057 for the exemplar page after a factual ad, −.0070 for a story
+ad with the plain page, and +.0015 for the matched pair. Read carefully, the forest
+relaxes *functional form*, letting the controls and their interactions enter flexibly,
+but it still assumes that treatment is unconfounded given the observed covariates. Half
+of its "treatment" (the ad's narrativeness) was not randomized, so the forest does not
+test the selection story that the sequential correction was built for. It also covers
+zero on the average effect. The authors' code shows a second problem. The covariate
+matrix passed to `causal_forest()` contains both `treat` and `narrative_bin`, and the
+forest's treatment is their product. The treatment is therefore a deterministic function
+of two covariates, and overlap fails by construction: no covariate cell contains both
+treated and untreated units. In the shipped subset, a propensity forest fitted on the
+same covariates gives a median $\hat e(x)$ of .01. Only 2.5% of rows fall in the
+$[0.1, 0.9]$ window that the code uses for the AUTOC test. Agreement in sign and in the
+2 × 2 ordering is real corroboration. It is corroboration of the specification, not of
+the identification. When the treatment of interest is an interaction, either fit the
+forest for the page effect $T_i$ and read its heterogeneity along $N$, or drop the
+components of the treatment from $X$.
+
+**Mechanism.** More than 80% of the synergy runs through engagement on the product page,
+measured as $\ln(1 + \text{clicks})$ on 19 interactive elements, with the buy button
+excluded. The mean is 9.67 clicks and the SD 8.25. With the binary narrativeness
+measure, the indirect effect (ACME) is .0049 [.0047, .0053], the direct effect is .0012
+($p = .47$), and the total is .0061. The analysis uses @imai2010identification with 1,000
+quasi-Bayesian draws. Randomizing the page does not randomize engagement, so the split
+still rests on sequential ignorability (@sec-causal-mediation-assumptions). The mediator
+also includes steps that are part of buying, such as choosing whom to insure, payment
+method and the health disclosure. A mediator that is half the outcome will mediate
+almost everything, so "80% mediated" says more about where on the page the effect
+happens than about why. The code adds a third caveat. `mediate()` is given the product
+$N \times T$ as the "treatment", with $N$ and $T$ entered separately as controls. The
+contrast it computes moves the product from 0 to 1 while holding both components at
+their observed values. For two binary factors, no unit can actually make that move. A
+coherent alternative is the mediated share of the *page effect*, estimated separately
+for story-ad and fact-ad clickers and then differenced.
+
+**Heterogeneity, read at the right level.** A best linear projection of the doubly
+robust scores shows that the synergy is weaker for ads with more male viewers
+($-.197$, SE .091) and for iPhone users ($-.0073$, SE .0009). The authors are careful
+about the level of each claim. Age and gender are ad-day *audience averages* supplied by
+Douyin, so they say "ads delivered to female-skewed audiences", never "women". The iPhone
+flag is recorded per user on the product page, so only that coefficient describes
+individuals. Keeping the ecological level of each moderator explicit is a habit worth
+copying.
+
+**Rerunning the authors' package.** The authors deposited a replication package with
+INFORMS. It contains a single R pipeline, an `renv` lockfile, a validation report and
+de-identified stratified subsets of about 20% of each dataset: 3,391,195 impressions,
+155,417 clickers and the full ad-day aggregate. Positive outcomes are kept in full and
+inverse-probability weights restore the population. The impression and conversion files
+cannot be linked user by user under the data provider's NDA. The correction terms are
+therefore estimated on ad-day cells weighted by impression counts and merged onto clickers
+by ad and day. We ran the parametric stages on R 4.4.3 with `fixest` 0.13.2, not the
+authors' 4.6.0 and 0.14.1. The first stage (budget-cap coefficient .21106, $F = 257.69$),
+the click probit (narrativeness .00805) and the purchase model reproduce the authors'
+logged subset output to the last printed digit. The synergy is .00704 (SE .00163) on the
+subset, against .0062 in the paper on the full data. The authors' validation report
+attributes the gap to sub-sampling. @tbl-ci-bai-rerun adds specifications the paper does
+not report.
+
+| Specification, binary narrativeness, shipped subset | $T$ | $N \times T$ |
+|:---|---:|---:|
+| No correction terms; agency and day fixed effects | −.00626 (.00176) | .00647 (.00170) |
+| + control function $\hat u$ and $\hat u \times T$ | −.00666 (.00164) | .00696 (.00160) |
+| + inverse Mills ratio in levels (the paper's specification) | −.00668 (.00164) | .00704 (.00163) |
+| + inverse Mills ratio $\times T$ | −.224 (.288) | .00788 (.00196) |
+| Ad and day fixed effects (correction main effects absorbed) | −.00706 (.00266) | .00689 (.00251) |
+| Ad-by-day fixed effects, no controls (within-cell comparison only) | −.00734 (.00356) | .00736 (.00361) |
+
+: Purchase regressions rerun on the authors' 20% replication subset (155,417 clickers, weighted by the shipped inverse-probability weights, standard errors clustered by ad). The rows add or remove terms one at a time. The last two rows compare treated and control clickers only within the same ad or the same ad-day. {#tbl-ci-bai-rerun}
+
+The table settles three things. First, the synergy does not come from the correction
+machinery. The two correction stages together move it from .0065 to .0070. The Mills
+ratio in levels moves the page effect by .00002, as the orthogonality argument predicts.
+Interacting the Mills ratio with $T$ (the simulation's recommendation) leaves the synergy
+intact but makes the main page effect uninterpretable: −.22 with an SE of .29. The Mills
+ratio is computed per ad-day and varies little across the ad-days where the exemplar
+page ran, so $\lambda \times T$ is nearly collinear with $T$ itself. Second, the estimate survives the comparison that leans only on the
+experiment. Within an ad-day, with no corrections and no controls at all, the synergy is
+.0074. Its standard error is twice as large, because only those cells are informative.
+Third, the cell means show the result is as much an incongruence penalty as a
+congruence gain. Weighted purchase rates are 1.51% with the plain page and 2.10% with
+the exemplar after a story ad. After a factual ad they are 1.77% and 1.14%. The exemplar
+page *hurts* conversion when the ad was factual, which "neither element is effective in
+isolation" understates.
+
+The subset also shows how the page randomization ran, which the appendix does not
+describe. Only 3.7% of clickers saw the exemplar page, and the share is the same after
+story and factual ads. None did before October 20. The daily share then climbed from
+0.2% to 18% by October 31. Only 59 of the 314 ads in the conversion subset (42 story, 17
+factual) ever sent a clicker to the exemplar page, and 99.6% of treated clickers sit in
+ad-days that also have control clickers. The design is therefore best read as
+randomization inside a ramped rollout to a subset of ads. That is why the ad-day
+fixed-effects row is the cleanest check, and why the paper's specification, which
+compares treated clickers with control clickers from every ad on every day, needed one.
+The estimates agree, which is the reassuring result. A reader would not have known to
+ask without the data. (Our verification scripts are not redistributed: the package's
+terms limit its use to verifying the paper's results.)
+
+**What to borrow.** (i) When you can randomize only downstream of a platform's choices,
+say exactly which population the randomization speaks for (here, clickers) and treat any
+upstream moderator as observational. (ii) Build one correction per selection stage and
+interact each with the randomized treatment if the estimand is a treatment-effect
+contrast. A correction in levels cannot touch a randomized treatment's coefficients.
+(iii) Expect the corrections to cost precision, and report the uncorrected, corrected and
+within-randomization-stratum estimates side by side, as in @tbl-ci-bai-rerun. (iv) Call
+a causal forest what it is, a check on functional form and a map of heterogeneity, not a
+second identification strategy. Never put the components of an interaction treatment in
+the forest's covariates.
+
+(This section was written from the abstract, the 45-page online appendix and the
+authors' replication package. The main text was not accessible. The main-text argument
+for why the day-one budget cap moves narrativeness and is otherwise excluded is therefore
+not summarized here. The appendix reports the related diagnostics: day-one audience age,
+gender share and iPhone share are balanced across ad types, and 57.04% of factual ads
+against 57.69% of story ads fully spend their day-one cap, $p = .90$.)
+
 ### Policy Lotteries and the Estimand You Actually Want {#sec-causal-policy-lottery}
 
 Not every randomization is run by a researcher. Governments allocate scarce rights by
@@ -2568,6 +2840,210 @@ mechanism test is itself a contrast: the index raises the betweenness centrality
 newly hired inventors (0.207 for experienced hires, 0.147 for junior ones) but not of
 incumbents (0.045, insignificant), which is the pattern the trust argument predicts and
 a general reorganization would not.
+
+### One Shock for Everyone: Who Responds, and What the Entrants Make {#sec-causal-did-composition}
+
+Some policies have no untreated group. California's 1990 Zero Emission Vehicle mandate
+raised demand for electric-vehicle science on a single date for every scientist in the
+country. @lu2026demand (substance in @sec-innovation-science-demand) cannot compare
+treated with untreated scientists. Instead the design asks *whose* behavior changed
+more. Exposure is a pre-period trait: a scientist's intellectual distance from the EV
+literature, measured as an embedding distance. The paper then asks how the response to
+distance differs with pre-period productivity. The entry equation is a linear
+probability model on 2.23 million scientist-years from 1986 to 2000:
+$$
+\text{EV}_{it} = \beta_1\,(\text{Prod}_i \times \text{Dist}_i \times \text{After}_t)
+  + \beta_2\,(\text{Dist}_i \times \text{After}_t) + \beta_3\,(\text{Prod}_i \times \text{After}_t)
+  + \gamma_i + \delta_t + \mathbf{x}_{it}'\boldsymbol\theta + \varepsilon_{it},
+$$
+with scientist effects $\gamma_i$, year effects $\delta_t$, career age, and
+incumbent-EV-scientist-by-year effects. Five features are worth studying.
+
+*Know what the fixed effects have absorbed.* Year effects absorb $\text{After}_t$, and
+scientist effects absorb $\text{Dist}_i$, $\text{Prod}_i$, and their product, so only
+the interactions with $\text{After}_t$ are left. The design identifies *differential*
+responses, never the average effect of the mandate on scientists. The identifying
+assumption becomes parallel trends across cells of distance and productivity rather
+than between treated and control units. The year-by-distance event study tests exactly
+that. Its coefficients are small and flat through 1990 and turn negative afterward,
+more steeply for above-median scientists. The incumbent-by-year effects allow scientists
+already publishing EV work to follow their own time path, so incumbents cannot drive
+the interactions.
+
+*Establish the shock before modeling the response.* An unaffected comparison exists at
+the topic level, so the paper first runs a separate DiD there. The four OpenAlex EV
+topics are compared with 41 coarsened-exact-matched engineering topics (675
+topic-years), and the EV topics gain 19.7 papers and 40.7 scientists a year. That
+step is close to a first stage: without it, the micro results could describe a
+mandate that changed nothing. It has two weaknesses worth copying the fix for. First,
+there are four treated clusters. Cluster-robust standard errors are unreliable with so
+few treated units, and the remedy is permutation-style inference over control topics
+[@conley2011inference] or a wild cluster bootstrap. Second, the same three coefficients
+are expressed as percentages twice. The main text gives 43.9%, 49%, and 59%; Appendix A
+gives 28.6%, 34.7%, and 42.2%. The likely cause is different baselines. Report the level,
+and name the denominator whenever you convert it.
+
+*Scale coefficients on a rare outcome.* Only about 0.1% of scientist-years contain an EV
+paper, so the raw coefficients look tiny. The distance interaction is −0.016 and the
+triple interaction is −0.026 with a median-split productivity dummy. Multiplied by the
+standard deviation of distance (0.05), the first equals 55% of the post-mandate mean
+probability. The productivity gap adds another 90% of the mean among above-median
+scientists. The choice of a linear probability model is deliberate, for two reasons.
+Interaction coefficients in a logit do not equal interaction effects on probabilities
+[@ai2003interaction]. A fixed-effects logit would also drop every scientist who never
+published EV work, which is nearly all of them. The logit is kept as a robustness check
+on that much smaller sample.
+
+*Make the risk set part of the result.* "At risk" means one pre-1991 publication in the
+physical sciences. Narrowing it to engineering, materials science, energy, and chemistry
+(1.59 million scientist-years) makes the triple interaction *larger* (−0.034). The broad
+definition admits scientists who were never plausible entrants and so dilutes the
+estimate. When the treatment is defined by relevance, report the estimate across risk
+sets, because the risk set changes the estimand.
+
+*Conditioning on entry changes the question.* The outcome analysis keeps only the 2,294
+post-mandate scientist-years with an EV paper (1,440 scientists). Among them, the
+productivity-by-distance interaction is 25.7 (SE 9.2) in citations per EV paper. That is
+about 27% of the mean per standard deviation of distance, and the interaction is also
+positive for citations from patents. Entry, though, is the outcome of the first
+equation, and the paper's own theory says productive distant scientists enter only when
+the opportunity looks strong. The conditional coefficient therefore mixes what these
+scientists can do with which of them chose to try. This is the "bad control" problem in
+a sample restriction rather than a regressor. Because the traits are fixed over time,
+scientist fixed effects would absorb them, so the model uses field fixed effects and
+pre-period controls. A selection correction would need something that shifts entry
+without shifting quality, and the setting offers nothing credible. The paper takes the
+honest route and labels the second stage as heterogeneity among producers, not as a
+causal effect. It also adds a composition table: among entrants, distance predicts
+*lower* prior productivity, driven by the less-productive group. That table shows readers
+which population the conditional estimates describe.
+
+
+### Eight Treated Plants: A Carbon Tax Read Off Satellites {#sec-causal-did-few-treated}
+
+Many policy evaluations in marketing have only a handful of treated units. A state
+passes a law, one retailer changes a policy, a brand launches in two cities. With a
+handful of treated units the usual clustered standard errors stop meaning what they
+seem to. @adbi2026carbon is a clean recent example, and its online appendix reports
+the alternatives side by side. The question is how firms cut carbon emissions when a
+carbon tax arrives. They can produce more cleanly (lower emissions per tonne) or simply
+produce less (lower utilization of the plant). The data are plant-month emissions for 882
+steel plants in 67 countries from January 2015 to December 2022, taken from Climate
+TRACE. That source estimates production and emissions from heat anomalies in
+multispectral satellite imagery. Where satellite coverage is insufficient, it allocates
+national production across plants by capacity. The first design is a DiD around
+Canada's federal fuel charge, which took effect in April 2019 at C\$20 per tonne of
+CO~2~e and rose by C\$10 a year to C\$50 in 2022. The treated group is every steel plant
+in Canada. The control group is every plant in a country that never adopted a carbon
+tax. That gives 754 plants and 72,384 plant-months, with plant and month fixed
+effects, country-specific trends, and GDP and population controls.
+
+Only eight of those 754 plants are treated. The headline coefficient on log
+emissions is $-0.205$ (plant-clustered SE 0.095), which implies a fall of about 18.5%
+and clears $p < .05$. The online appendix then reports two estimators built for few
+treated units. An exact permutation test, which reassigns treatment 1,000 times, gives
+$p = 0.054$ (95% interval for that $p$: 0.041 to 0.070). Synthetic difference-in-differences
+[@arkhangelsky2021sdid] (see @sec-causal-scm-sdid) gives $-0.603$ (95% CI $-0.759$ to
+$-0.447$), about three times the TWFE estimate, or a fall of roughly 45%. Placebo
+adoption dates six, twelve, and twenty-four months early give $-0.059$, $0.011$, and
+$0.099$, all insignificant. Read together, the evidence that emissions fell is
+reasonably strong. The *size* of the fall depends on the estimator, and so does whether
+the TWFE coefficient counts as significant.
+
+Why the clustered test is fragile here is the subject of @conley2011inference and
+@ferman2019few. A cluster-robust variance is a sum over clusters, and the treated
+side of the contrast is estimated from eight clusters, so the standard error is itself
+a noisy estimate and the $t$-ratio has fat tails. Permutation inference fixes the
+calibration, but only if treated and control plants are exchangeable, meaning their
+outcome changes would be equally variable under the null. The simulation below shows
+both halves. It draws each plant's post-minus-pre change under a true null with
+heterogeneous noise, assigns treatment to eight of 754 plants, and records how often
+each test rejects at 5%. In the second scenario the treated plants are twice as noisy as
+the average plant, as large integrated mills could plausibly be relative to a global
+control pool.
+
+```{r}
+#| label: few-treated-inference
+# Size of two tests in a DiD with 8 treated plants out of 754, true effect zero.
+# With a single adoption date and plant + period fixed effects, the DiD equals the
+# difference in mean post-minus-pre changes, and the plant-clustered SE equals the
+# heteroskedasticity-robust SE of that two-group comparison.
+set.seed(2026)
+n_plant <- 754; n_treat <- 8; reps <- 1000; n_perm <- 499
+diff_means <- function(d, idx) {          # mean of the chosen 8 minus mean of the rest
+  s8 <- if (is.matrix(idx)) rowSums(matrix(d[idx], nrow(idx))) else sum(d[idx])
+  s8 / n_treat - (sum(d) - s8) / (n_plant - n_treat)
+}
+one_rep <- function(noise_mult) {
+  sdv <- exp(rnorm(n_plant, log(0.3), 0.5))           # heterogeneous plant noise
+  sdv[1:n_treat] <- sdv[1:n_treat] * noise_mult       # treated = plants 1..8
+  d   <- rnorm(n_plant, 0, sdv)                       # post-minus-pre change
+  est <- diff_means(d, 1:n_treat)
+  se  <- sqrt(var(d[1:n_treat]) / n_treat + var(d[-(1:n_treat)]) / (n_plant - n_treat))
+  idx <- t(replicate(n_perm, sample.int(n_plant, n_treat)))
+  perm <- diff_means(d, idx)
+  c(clustered   = 2 * pnorm(-abs(est / se)) < 0.05,
+    permutation = (1 + sum(abs(perm) >= abs(est))) / (n_perm + 1) < 0.05)
+}
+rej <- sapply(c(1, 2), function(m) rowMeans(replicate(reps, one_rep(m))))
+knitr::kable(
+  data.frame(Test = c("Plant-clustered t-test", "Permutation test"),
+             Exchangeable = rej[, 1], `Treated twice as noisy` = rej[, 2],
+             check.names = FALSE),
+  digits = 3, caption = "Rejection rate at nominal 5% under a true null (1,000 draws)")
+```
+
+With exchangeable plants, the clustered test rejects a true null about 8.5% of the time
+instead of 5%, and the permutation test is on target. When the treated plants are
+noisier, the clustered test barely moves but the permutation test rejects more than a
+quarter of the time, because it compares the treated plants' changes with a
+distribution drawn mostly from calmer plants. @ferman2019few correct for this case by
+modeling how the residual variance differs across groups. Neither test is safe by
+default. Report both, say which assumption each one needs, and add SDID or synthetic
+control, whose reweighting makes the comparison group resemble the treated units
+before treatment. A borderline permutation $p$ next to a significant clustered $t$ is
+not a contradiction; it is the expected pattern when the treated arm is small.
+
+*Decompose the outcome before testing mechanisms.* Emissions are production times
+emissions intensity, and production is capacity times utilization, so a firm can meet
+the same emissions cut in different ways. The paper estimates utilization and intensity
+as separate outcomes. In the Canadian design (appendix version with parent-firm
+clusters), the four plants owned by firms that also run steel plants abroad
+("multinational spread") and the four that are not cut emissions by about the same
+amount ($-0.215$ versus $-0.195$; difference $-0.021$, SE 0.040), and both cut
+utilization by about ten to eleven points. Only the multinational plants also cut
+intensity ($-30.4$, against an insignificant $+14.1$; difference $-44.4$, SE 9.1).
+The same headline effect therefore hides two operational responses, and an emissions
+regression alone would have shown no heterogeneity at all. This contrast also compares
+four plants with four, and the multinational side has only three parent firms:
+ArcelorMittal (two plants), Evraz, and Gerdau.
+
+*Add events, and the moderator changes.* A stacked DiD across national carbon taxes
+[@cengiz2019minimum] gives the design many more treated plants than Canada alone. In
+the appendix version with parent-firm clusters, the carbon-tax coefficients for plants
+without multinational spread are $-0.883$ on log emissions and $-11.9$ points on
+utilization. The interaction with multinational spread is $+1.12$ on emissions and
+$+13.3$ on utilization, both marginal, and $-21.3$ on intensity (significant).
+Multinationals again reduce intensity but do not cut output. A shutdown model points the
+same way: a carbon tax raises the probability of shutdown only for plants without
+multinational spread (Poisson pseudo-maximum likelihood, 2.59 versus an interaction of
+$-2.85$). The paper's central claim adds the plant's technology. By its abstract,
+multinationals cut intensity and *raise* utilization at clean electric-arc-furnace plants
+relative to dirty blast-furnace plants, so they appear to shift output toward clean
+capacity rather than cut it. That is a three-way interaction, and it is identified from
+the cross-country design, not from Canada's eight plants.
+
+*Ask how the outcome was measured.* A satellite-derived outcome removes the
+self-reporting bias that motivates the paper, but it brings a different problem. For
+plants without usable imagery, Climate TRACE allocates national production by capacity.
+For those plants, within-country variation is mechanical, and within-country contrasts
+such as multinational versus domestic plants in Canada are attenuated toward zero.
+Before relying on a remote-sensing outcome, find out what share of the treated units
+were measured directly and what share were imputed, and rerun the main estimate on the
+directly measured units. The same applies to any marketing outcome assembled from a
+vendor's model, such as foot traffic or panel-projected sales. (Only the abstract and
+the online appendix were accessible when this section was written. The main-text
+tables, including the three-way interaction, were not.)
 
 
 ## Instrumental Variables {#sec-causal-iv}
@@ -4469,6 +4945,226 @@ November 2007 and closed in August 2008, so a 2007 coefficient can reflect antic
 as easily as a broken comparison. Second, read figure captions against the text. The
 paper's synthetic-DiD caption prints the introduction estimate as −0.62, while the text
 and the confidence interval imply −0.062.
+
+### Exogenous Shock, Chosen Response: Crisis Rebranding of German-Named Banks {#sec-causal-scm-rebrand}
+
+A common shock that firms did not cause is often called a natural experiment. That
+label covers the shock. It does not cover what each firm then chose to do about it.
+@jaremski2026rebrand show the distinction clearly (numbers below are from the July 2026
+working paper, @jaremski2026rebrandwp, which thanks the editor and referees). When the
+United States entered World War I in April 1917, animus toward anything German rose
+sharply. In 1916, 206 U.S. commercial banks had "German" in their name. By 1920, only
+12 of them were still operating under that name. The authors hand-collect balance sheets
+for banks in 28 states from 1912 to 1925. Substantive findings are in
+@sec-branding (Brand Crisis and Recovery). This section is about the design.
+
+*Four contrasts, four very different sample sizes.* The paper splits German-named banks
+by what they did. *Keepers* kept the name. *Neutral rebranders* switched to a non-ethnic
+name, such as their town name. *Patriotic rebranders* switched to a name containing
+"American", "United States", "Liberty", or "Lincoln". Each effect is a synthetic DiD
+[@arkhangelsky2021sdid] comparison between two of these groups:
+
+| Effect | Treated vs. control | Treated banks | Assets | Deposits | Market share |
+|:--|:--|:--|:--|:--|:--|
+| Anti-German | Keepers vs. non-German keepers | 1 | −0.540 (0.234) | −0.564 (0.272) | −0.585 (0.147) |
+| Neutral rebranding | Keepers vs. neutral rebranders | 1 | −0.404 (0.187) | −0.349 (0.203) | −0.496 (0.126) |
+| Patriotic framing | Patriotic vs. neutral rebranders | 22 | 0.079 (0.047) | 0.094 (0.053) | 0.118 (0.048) |
+| Combined | Patriotic rebranders vs. non-German keepers | 22 | −0.036 (0.041) | −0.055 (0.042) | 0.021 (0.037) |
+| Anti-German + neutral (staggered DiD) | Neutral rebranders vs. non-German keepers | unbalanced panel | −0.083 (0.027) | −0.107 (0.032) | −0.067 (0.034) |
+
+: Headline estimates in @jaremski2026rebrandwp, Tables 1 and 2, in log points. Standard errors in parentheses: placebo-based for the one-treated-unit rows, bootstrap for the rest, and clustered by bank for the staggered DiD, which uses the imputation estimator of @borusyak2024revisiting with bank and state-year fixed effects and controls. {#tbl-causal-rebrand}
+
+The table (@tbl-causal-rebrand) shows the first thing to notice. The two contrasts
+behind the paper's most-quoted number ("neutral rebranders avoided 75–85% of the
+anti-German effect") each have one treated bank. The balanced panel has two keepers,
+and the sample cleaning drops one of them because it both raised capital and joined
+the Federal Reserve. The mitigation share is a ratio of two estimates that share the
+same treated bank. The paper's own Table 1 also gives a wider range than the abstract
+reports. Neutral rebranding mitigates 0.404/0.540 = 75% of the effect on assets and
+0.496/0.585 = 85% on market share. On deposits it mitigates only 0.349/0.564 = 62%,
+and the abstract's range leaves that number out.
+
+#### How the Authors Handle Endogeneity
+
+The authors know that the shock is exogenous but the response is chosen. Their defense
+has six parts.
+
+1. *Pre-trends.* Raw event-study paths for all four groups are parallel from 1912 to
+   1916, and the staggered DiD leads are jointly insignificant.
+2. *Who rebranded, and when.* A log-logistic duration model of time to name change
+   predicts rebranding well for ordinary banks. Profitability, capital increases,
+   market share, CEO turnover, and branding stems all matter. Among German-named banks
+   the same model has almost no fit (adjusted $R^2$ 0.06 against 0.46). The only
+   significant predictor is German-language newspapers per capita in the town, and
+   it *slows* rebranding.
+3. *Confounding bundles.* Rebranding often comes with a new CEO, new capital, or (for
+   German-named state banks) joining the Federal Reserve to signal Americanness. The
+   baseline drops every bank with any of these events in 1917–1920. Table E5 instead
+   keeps them and adds the events as time-varying controls.
+4. *A direction-of-bias argument for keepers.* The authors argue that keepers most
+   plausibly stayed because their German communities could absorb the shock. If so,
+   the anti-German and neutral-rebranding effects are biased *toward zero*.
+5. *Patriotic choice as a cost, not a strategy.* More than 60% of patriotic rebranders
+   were "German-American" banks that simply dropped "German". Their presidents were no
+   more likely to have German surnames than those of neutral rebranders, and the two
+   groups have similar bank ages. The authors also note that any selection here
+   contaminates only the patriotic-versus-neutral contrast, not the average effect of
+   rebranding.
+6. *Robustness.* The results hold when New York and Chicago are dropped, when the
+   sample is restricted to Midwest and Great Plains banks, and when it is restricted to
+   counties that had a German-named bank. They also hold under a broader
+   German-or-Central-Powers name definition, which adds one more keeper (a New York
+   City bank).
+
+These are good moves. Point 2 in particular is what most rebranding papers lack: direct
+evidence that the usual drivers of name changes do not explain this wave. The remaining
+weakness is that every check concerns *when* German-named banks rebranded. None of them
+concerns *which* banks chose to keep the name. That choice defines the comparison group
+behind the anti-German and neutral-rebranding effects.
+
+#### Where the Design Can Be Challenged
+
+*Keepers are a principal stratum, not a control group.* In potential-outcomes terms,
+the 1917 shock is the assignment and rebranding is a post-assignment response. Keepers
+are the "never-takers" of @frangakis2002principal. The anti-German contrast therefore
+estimates the effect of the shock *for the kind of bank that chose not to rebrand*. The
+mitigation share divides one stratum's effect by another's and reads the result as what
+rebranders avoided. That reading needs an extra assumption the paper never states: had
+the rebranders kept their names, they would have lost what the keeper lost.
+
+*The direction-of-bias argument can run the other way.* Item 4 assumes German
+communities cushioned the banks that served them. The paper's own historical sources
+point the other way. German Americans faced labor-market discrimination, violence, and
+out-migration after 1917 [@ferrara2024discrimination], and the authors themselves cite
+out-migration as a reason deposits might fall. The duration model shows that German
+newspapers in town slowed rebranding, which suggests that keepers' depositors were, if
+anything, *more* German than rebranders' depositors. If those depositors withdrew,
+moved, or lost income, the keeper would decline because of who its customers were,
+whatever its name. That bias pushes the anti-German effect *away* from zero, so it is
+overstated rather than understated. A name effect and a clientele effect predict the
+same ordering of groups unless the design separates them.
+
+*The patriotic contrast mixes patriotism with name continuity.* "German-American Savings
+Bank" becoming "American Savings Bank" keeps most of its old name, signage, and
+recognition. "German Bank" becoming "Farmers Bank" keeps none of it. The patriotic
+framing effect therefore compares partial brand retention with complete replacement as
+much as it compares patriotic with non-patriotic names. It also compares banks that
+started from different names. In 1916 a hyphenated "German-American" name may itself
+have marked a more assimilated clientele.
+
+*Several sample filters condition on outcomes of the shock.* The analysis drops German
+banks that exited after 1917, requires a balanced panel, and in the baseline drops banks
+with a new president, new capital, or new Fed membership in 1917–1920. All of these
+events can be consequences of the shock or of the rebranding choice. Selecting on them
+is the post-treatment-conditioning problem; adding them as controls (Table E5) is the
+same problem in regression form. Exits are the clearest case. If keeping the name raised
+the hazard of being acquired, the surviving keeper is positively selected. @lee2009bounds
+bounds treat this kind of differential attrition directly.
+
+*Rivals in the same town are not untreated.* Depositors who left a German-named bank
+mostly moved to another bank in the same town. Market share is zero-sum within a town,
+so same-town controls are pushed up just as the treated bank is pushed down. That
+double-counts the effect. Restricting the sample to counties that had a German-named
+bank, one of the robustness checks, puts *more* contaminated controls into the
+comparison, not fewer.
+
+*Rebranding date is an outcome too.* Patriotic treatment is staggered over
+1917–1919, and annual balance sheets cannot show whether a bank that renamed in late
+1919 had already been losing deposits in 1918. Ashenfelter-style dips are invisible at
+this frequency, though the exact-date duration model (Table C2, column 4) partly
+answers this with 1916–1917 deposit changes.
+
+The simulation below makes the first two points concrete. In the "name" world, the
+tainted name costs keepers 45 log points, neutral names leave 10 behind, and
+patriotic names leave nothing. In the "clientele" world there is no name effect at all.
+Every bank instead loses deposits in proportion to its German clientele, and that
+clientele is ordered keepers > neutral > patriotic, as the newspaper and hyphenation
+evidence above would suggest. Group sizes match the paper's cleaned sample (one keeper,
+38 neutral, 39 patriotic). Bank-level noise is set to the paper's placebo standard error
+for a single bank.
+
+```{r rebrand-equivalence, message=FALSE, warning=FALSE}
+#| label: tbl-causal-rebrand-sim
+#| tbl-cap: "Our toy simulation, not the authors' data: two worlds that produce the same ordering of groups. Means over 2,000 draws of post-minus-pre log deposits; the mitigation column gives the median and 90% range of 100 × (neutral effect / anti-German effect) when there is one keeper, as in the paper's cleaned sample."
+set.seed(1917)
+one_draw <- function(world, n_keep = 1, n_neu = 38, n_pat = 39, n_oth = 3000,
+                     sd_e = 0.23) {
+  grp <- rep(c("keep", "neu", "pat", "oth"), c(n_keep, n_neu, n_pat, n_oth))
+  # German share of each bank's depositors
+  c_mean <- if (world == "name") c(keep = .35, neu = .35, pat = .35, oth = .05) else
+                                 c(keep = .90, neu = .30, pat = .15, oth = .05)
+  cc  <- pmin(pmax(rnorm(length(grp), c_mean[grp], 0.08), 0), 1)
+  pen <- if (world == "name") c(keep = -.45, neu = -.10, pat = 0, oth = 0) else
+                              c(keep = 0, neu = 0, pat = 0, oth = 0)
+  gam <- if (world == "name") 0 else -0.55   # clientele loss per unit German share
+  dy  <- pen[grp] + gam * cc + rnorm(length(grp), 0, sd_e)
+  m   <- tapply(dy, grp, mean)
+  c(anti = m[["keep"]] - m[["oth"]], neutral = m[["keep"]] - m[["neu"]],
+    patriotic = m[["pat"]] - m[["neu"]], combined = m[["pat"]] - m[["oth"]],
+    mitig = 100 * (m[["keep"]] - m[["neu"]]) / (m[["keep"]] - m[["oth"]]))
+}
+res <- lapply(c(name = "name", clientele = "clientele"), function(w) {
+  s <- t(replicate(2000, one_draw(w)))
+  data.frame(World = w,
+             `Anti-German` = mean(s[, "anti"]), Neutral = mean(s[, "neutral"]),
+             Patriotic = mean(s[, "patriotic"]), Combined = mean(s[, "combined"]),
+             Mitigation = sprintf("%.0f%% [%.0f%%, %.0f%%]", median(s[, "mitig"]),
+                                  quantile(s[, "mitig"], .05), quantile(s[, "mitig"], .95)),
+             check.names = FALSE)
+})
+knitr::kable(do.call(rbind, res), row.names = FALSE, digits = 2)
+```
+
+Both worlds reproduce the paper's pattern: keepers worst, neutral rebranders in the
+middle, patriotic rebranders indistinguishable from non-German banks
+(@tbl-causal-rebrand-sim). The mitigation share is also unstable with one keeper. Even
+in the world built to have a real name effect, its 90% range spans most of the unit
+interval. With four keepers (the paper's unbalanced count) the range in our setup
+narrows only to roughly 55–91%. None of this shows the paper is wrong. It shows that
+these four contrasts cannot tell the two worlds apart, so the claim rests on the
+narrative evidence plus the parts of the design that do discriminate.
+
+#### How to Strengthen It
+
+1. *Lead with the intent-to-treat.* "Had 'German' in its name in 1916" is fixed before
+   the shock and needs no assumption about who chose what. Compare all German-named
+   banks with non-German banks, whatever they later did. This is the policy-relevant
+   effect of carrying a tainted name into a crisis, response included. The keeper,
+   neutral, and patriotic split then becomes a mediation decomposition (see
+   @sec-causal-mediation), and its assumptions can be stated and probed for
+   sensitivity.
+2. *Test the clientele channel directly.* Under the clientele story, *non-German-named*
+   banks in towns with many German residents also lose deposits after 1917. Under the
+   name story they gain, because depositors flee to them. The staggered DiD already
+   includes county German share × year. Reporting that coefficient for non-German banks
+   is one table, and its sign separates the two worlds.
+3. *Compare within name stems.* Estimate the patriotic effect separately among
+   "German-American" banks and among plain "German" banks. Add a variable for the share
+   of the old name's words that survived. If the effect follows retained words rather
+   than the patriotic word list, it is continuity, not patriotism.
+4. *Fix the control pool for spillovers.* Draw controls from towns without a German-named
+   bank, and estimate the effect on same-town rivals as its own outcome. That outcome is
+   also a direct measure of where the lost deposits went.
+5. *Use inference built for very few treated units.* With one to four keepers, report
+   @conley2011inference intervals or an exact permutation p-value, a leave-one-keeper-out
+   table, and a short case history of each keeper. Readers can then see whether "the
+   anti-German effect" is the history of one bank.
+6. *Bound what cannot be fixed.* Apply @lee2009bounds bounds for exits and the
+   balanced-panel filter. Use principal-stratification bounds for the keepers'
+   counterfactual, and an honest-DiD sensitivity analysis [@rambachan2023credible] for
+   pre-trend violations of the size the four-group plots cannot rule out.
+7. *Add dose and placebos.* Local intensity of anti-German sentiment varies; newspaper
+   use of slurs is the measure in @ferrara2024discrimination. That gives a
+   German-name × intensity × post triple difference that does not depend on any bank's
+   choice. Banks named after *Allied* nations or ethnicities are a falsification group
+   that should show no penalty. The 1914–1916 period (European war, the *Lusitania*) is a
+   window to test for anticipation.
+
+The general lesson applies to any paper that calls a crisis response "exogenous"
+because the crisis was. Identify the shock, then treat each response to it as a new
+treatment with its own selection problem. Lead with the estimand that needs no
+assumption about the response, and present the decomposition as a second, more fragile
+layer.
 
 ## Mechanism: Causal Mediation and Moderated Mediation {#sec-causal-mediation}
 

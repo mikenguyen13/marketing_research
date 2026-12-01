@@ -3243,6 +3243,347 @@ consistent with" is a defensible claim from a battery, "the causal peer effect i
     match.
 :::
 
+## The Two-Sided Shock Paper: A Generative-AI Labor-Market Specimen {#sec-sw-two-sided-shock}
+
+Many marketing questions concern a shock that lands on a market where both sides can
+respond. Examples include a new tool on a platform, a fee change in a marketplace, and a
+targeting restriction in an ad auction. A paper that measures only one side will misread
+the shock, because the side it ignores re-sorts in ways that show up in the side it
+measures. @liu2026generate, published in *Information Systems Research*, is a useful
+specimen. It asks how the release of ChatGPT changed a large freelance platform, and it
+measures buyers (clients posting jobs), sellers (freelancers placing bids) and the ratio
+between them. We read it from the June 2026 arXiv version [@liu2023generatearxiv], the
+latest full text we could access, so the numbers below come from that version. The
+substantive findings appear in @sec-aiml-disclosure and @sec-platform-governance. This
+section reads the paper for how it is framed and how its models are estimated.
+
+### Title and abstract
+
+The title puts "Generate" in quotation marks. That signals generative AI, and it also
+makes a claim: AI can generate work as well as destroy it. The subtitle gives the
+evidence type and the setting ("Empirical Evidence from Online Labor Markets"). The
+abstract's second sentence carries the framing. Predicting the impact in advance is hard,
+it says, because AI acts on demand and supply at once and both sides respond
+strategically. That ambiguity is the paper's reason to exist. The abstract then gives the
+results in the order the paper tests them. Demand and supply both fall, supply falls by
+less, competition rises, it rises most in programming, the cause is incumbents moving
+into programming, and high-skilled freelancers move most. No estimator is named.
+
+### Framing: a ratio whose sign nobody knows
+
+The introduction derives the first research question from two arguments that predict
+opposite things. Freelancers respond quickly to earnings, so when demand falls they should
+leave, and competition among those who stay should hold steady. But ChatGPT also cuts the
+time each contract takes, which raises what a won contract is worth, so freelancers might
+keep bidding into a shrinking market, and competition would rise. Both sides of the
+market are expected to shrink. The question is which shrinks faster, and the answer is
+read from a ratio, bids per job. This framing move transfers to other two-sided settings.
+Even when the sign of each side's response is obvious, the sign of the ratio often is
+not. An unknown sign is a research question, and stating it up front lets either result
+count as a finding.
+
+The second question comes from an asymmetry the authors document before they test it.
+About 88% of adults worldwide can read and write a natural language, while few people can
+write code. Programming jobs on the platform pay more on average ($344.75 against $239.05
+per job). A tool that turns plain-language prompts into code lowers the barrier to the
+better-paid work. The third question asks who crosses that barrier. Here the paper again
+sets two literatures against each other. Absorptive-capacity and skill-biased
+technical-change arguments predict that skilled workers gain more from new tools.
+Experiments in which a tool compresses the gap between workers [@brynjolfsson2025genai]
+predict that less-skilled workers gain more.
+
+The hypotheses are nested, and the text says so. H1 is about whether freelancers stay or
+exit. H2 begins "conditional on staying" and asks whether stayers move toward
+programming. H3 begins "contingent on" H2 and asks who moves. H1 and H3 are competing
+pairs (H1a/H1b, H3a/H3b). H2 is one-sided, but its section argues the frictions that
+could produce a null, such as domain knowledge that a chatbot does not supply and falling
+demand for programming itself. A null on H2 would therefore also have been informative.
+Each hypothesis narrows the population for the next one, from the market to the people
+who stayed in it to the subset who moved.
+
+The contribution paragraph separates the paper from its nearest neighbor in one
+sentence. @lysyakov2023threatened found that after an AI tool for simple logos arrived
+on a design-contest platform, higher-ability designers moved away from the simple
+contests toward complex ones, a push away from the work the AI could do. Here
+freelancers move *into* programming, where demand is also exposed to AI, because the
+tool helps them do the work. Naming the closest prior finding and the one difference that matters is more
+convincing than a long list of literatures the paper "contributes to".
+
+### The spine: from the market to the person
+
+@tbl-sw-two-sided-spine lists the evidence in the order the paper presents it. Each row
+answers the question the previous row raises.
+
+| Step | Question | Unit and sample | Design | Key estimate |
+|:---|:---|:---|:---|:---|
+| H1 | Does competition rise? | Submarket-month; 1,082 submarkets, 25,833 obs. | Two-way fixed-effects DiD | Jobs −0.221, bids −0.168, bids per job +0.138 |
+| H1, timing | Do the two sides adjust at the same speed? | Treated submarkets only | Interrupted time series | Jobs: level −0.101, slope −0.049; bids: level −0.006 (n.s.), slope −0.036 |
+| H2, market | Where does supply hold up? | Submarket-month | Triple difference | Programming: bids +0.153, jobs +0.031 (n.s.) |
+| H2, rival | Is it new entrants? | Submarket-month | Same, new registrants as outcome | −0.043 (n.s.) |
+| H2, person | Do incumbents move? | Freelancer-month; 132,260 freelancers, 711,738 obs. | DiD with pre-period exposure share | Programming share +0.023 |
+| H2, payoff | Does moving pay? | Freelancer segments | DiD | Exposed non-movers −20.8% monthly earnings; movers +11.75% earnings per bid |
+| H3 | Who moves? | Freelancer-month, split by skill proxy | DiD by subsample; DDD in appendix | Five-star rating +0.070 vs. +0.014; positive pre-period earnings +0.108 vs. −0.007 |
+
+: How @liu2026generate orders its evidence (estimates from the June 2026 arXiv version). Outcomes are $\ln(y+1)$ except programming share. {#tbl-sw-two-sided-spine}
+
+The middle rows follow a logic of elimination. The market-level triple difference shows
+supply holding up in programming submarkets while demand does not. That pattern has two
+explanations, newcomers entering programming or incumbents moving into it. The
+new-registrant regression removes the first, and the text then calls incumbent movement
+"the sole plausible explanation" before confirming it at the freelancer level. Ruling out
+the rival at the aggregate level, and only then descending to individuals, avoids the
+weakness of a paper that shows only the micro pattern and leaves the referee to ask
+whether it adds up to anything at the market level.
+
+### How the models are estimated
+
+**Building the unit.** The platform has no native submarkets, so the authors build them.
+Across 1.6 million jobs, clients used 2,719 skill tags in 485,370 distinct combinations.
+After dropping combinations that ask for image output (text-to-image tools are a separate
+shock, analyzed in an appendix), 409,119 remain. Each combination is embedded with a
+sentence-transformer model and clustered with HDBSCAN, which allows clusters of different
+density and does not require choosing the number of clusters in advance. The result is
+1,082 submarkets, and every job maps to exactly one of them. The logic stated in the
+appendix is economic: jobs with overlapping skill sets draw on the same pool of
+freelancers, so they belong to the same market.
+
+**Assigning treatment from an exposure index.** Each skill tag is matched to the most
+similar of the 774 occupations scored by the language-model AI occupational exposure
+index (LM-AIOE) [@felten2023languagemodelers]. Each submarket's score is the
+frequency-weighted mean of its tags' scores. The binary treatment splits submarkets at
+the median score of the 301 occupations the tags matched, which is 0.4. Because the cut
+is a median over occupations rather than over submarkets, about 85% of submarkets (917 of
+1,082) are treated. The authors argue against using the continuous score as the main
+treatment, since a linear dose-response is a strong assumption. They show the result
+survives cutoffs of ±0.05, the continuous score, a three-group split, and the alternative
+exposure measure of @eloundou2024gpts.
+
+**The main equation, with no controls.** Every market-level regression is
+
+$$
+\text{Outcome}_{it} = \beta_0 + \beta_1\,\text{Treat}_i \times \text{Post}_t + u_i + T_t + \varepsilon_{it},
+$$
+
+with submarket and year-month fixed effects and standard errors clustered by submarket.
+The treatment date is November 30, 2022 for every unit, so this is the canonical
+two-group, one-date design and the staggered-adoption problems of @sec-causal-did do not
+arise. The paper adds no time-varying controls, on the argument that every time-varying
+observable on the platform is itself affected by ChatGPT and is therefore an outcome. The
+argument is worth copying. Platform data offer many variables that look like controls
+(lagged demand, prices, number of active sellers), and in a two-sided market nearly all
+of them are mediators.
+
+**Naming the estimand when units interfere.** Freelancers move between submarkets, so a
+control submarket is not untouched by what happens in treated ones. The paper does not
+claim a no-interference counterfactual. It says the market-level coefficient is a
+relative change *that allows for* freelancers moving, and then analyzes movement directly
+at the freelancer level. Saying what the coefficient means before a referee asks costs a
+paragraph and removes a whole line of attack.
+
+**A triple difference that collapses.** Every programming submarket is also a treated
+submarket. With unit fixed effects, $\text{Treat}\times\text{Programming}$ is absorbed and
+$\text{Programming}\times\text{Post}$ equals $\text{Treat}\times\text{Programming}\times\text{Post}$.
+Equation 2 therefore has two coefficients. $\beta_1$ compares non-programming treated
+submarkets with controls, and $\beta_2$ compares programming with non-programming treated
+submarkets. An appendix explains the collapse. When a subgroup is nested inside the
+treated group, writing out which comparison each coefficient makes keeps readers from
+looking for interaction terms that cannot be estimated.
+
+**A second estimator that becomes a finding.** The interrupted time-series model,
+$\text{Outcome}_{it} = \beta_0 + \beta_1 \text{Time}_t + \beta_2 \text{Post}_t + \beta_3
+\text{PostTime}_t + u_i + \varepsilon_{it}$, is run on treated submarkets alone. It is
+listed as a robustness check, but its level-versus-slope split carries a substantive
+result. Demand drops at once and keeps falling, while supply shows no jump and declines
+only gradually. Clients substitute quickly, and freelancers adjust slowly. That timing
+difference is why bids per job rise, and the DiD coefficient alone could not show it.
+
+**The freelancer panel.** The person-level sample keeps freelancers who bid both before
+and after the release: 132,260 people, 6.7% of the two million who bid at all, but 60% of
+all bids. The treatment is continuous, the share of a freelancer's pre-period bids in
+treated submarkets, though in practice it sits near 0 or 1. The outcome is the average
+programming intensity of the jobs a freelancer bids on in a month. The skill proxies for
+H3 follow the data's distributions. 75% of freelancers have no review, and nearly all
+reviewed ones have five stars, so "high-skill" means a five-star rating. Many freelancers
+earned nothing before the release, so the earnings split is positive versus zero
+pre-period earnings per bid.
+
+**Robustness as a ledger.** Appendix A is a table with one row per threat, grouped under
+six headings: treatment definition, seasonality, chance, comparability, omitted
+variables, and model specification. Each row names the analysis, a precedent from the
+journal's recent issues, and the appendix that reports it, fourteen checks in all.
+Placebo checks include a fake shock on the same date a year earlier and 1,000 random
+treatment reassignments. The table lets a referee find the answer to their own question
+in seconds.
+
+**Magnitudes in dollars and livelihoods.** The 31.5% fall in transaction value is turned
+into about $934 per treated submarket per month, or about $10.27 million a year across
+the platform. At the freelancer level, the loss for exposed freelancers who did not move
+is about $1,230 a year, which the authors put at about 18% of GDP per capita in the
+developing economies where 92% of the platform's freelancers live. The second conversion
+gives the welfare stakes a concrete scale.
+
+The toy simulation below reproduces the pipeline on invented data, with a known answer.
+Clients in treated submarkets cut postings by the same 25% (in logs) whether the work is
+programming or not. Freelancers bid with an intensity that follows last month's demand in
+their submarket, with elasticity 0.5. After the shock, displaced freelancers in
+non-programming treated submarkets move into programming at a monthly rate of 6% if
+high-skill and 1% if low-skill.
+
+```{r sw-two-sided-sim}
+#| message: false
+#| warning: false
+set.seed(2308)
+S <- 400; T <- 24; Fr <- 8000
+type  <- rep(c("control", "treated", "programming"), c(60, 240, 100))
+treat <- as.integer(type != "control")          # programming submarkets are all treated
+prog  <- as.integer(type == "programming")
+mu    <- exp(rnorm(S, log(20), 0.5))            # baseline monthly job postings
+season <- 1 + 0.1 * sin(2 * pi * (1:T) / 12)
+post  <- as.integer(1:T >= 16)                  # month 16 = December 2022
+
+# Demand: the same 25% log drop in every treated submarket, programming or not.
+jobs <- sapply(1:T, function(t) rpois(S, mu * season[t] * exp(-0.25 * treat * post[t])))
+
+# Supply: incumbents bid where they are located, with intensity that follows their
+# submarket's demand last month (elasticity 0.5), so supply reacts late and by less.
+home   <- sample(S, Fr, replace = TRUE, prob = mu)
+high   <- rbinom(Fr, 1, 0.3)                    # 30% high-skill
+hazard <- ifelse(high == 1, 0.06, 0.01)         # monthly chance of moving into programming
+loc <- matrix(home, Fr, T)
+movable <- type[home] == "treated"              # displaced and not yet in programming
+for (t in 16:T) {
+  move <- movable & loc[, t - 1] == home & runif(Fr) < hazard
+  loc[, t] <- loc[, t - 1]
+  loc[move, t] <- sample(which(prog == 1), sum(move), replace = TRUE)
+}
+rel_demand <- jobs / (mu * outer(rep(1, S), season))
+bids_f <- sapply(1:T, function(t)
+  rpois(Fr, 4 * sqrt(pmax(rel_demand[loc[, t], max(t - 1, 1)], 0.05))))
+bids <- sapply(1:T, function(t) tabulate(loc[, t][rep(seq_len(Fr), bids_f[, t])], S))
+
+# Market-level panel and the paper's Equations (1) and (2).
+m <- data.frame(s = factor(rep(1:S, T)), t = factor(rep(1:T, each = S)),
+                treat = rep(treat, T), prog = rep(prog, T), post = rep(post, each = S),
+                jobs = c(jobs), bids = c(bids))
+m$bpj <- ifelse(m$jobs > 0, m$bids / m$jobs, 0)
+m$lag_jobs <- ave(m$jobs, m$s, FUN = function(x) c(NA, head(x, -1)))
+did <- function(y, ddd = FALSE, extra = "") {
+  f <- paste0("log1p(", y, ") ~ treat:post", if (ddd) " + treat:post:prog", extra, " + s + t")
+  b <- coef(lm(as.formula(f), data = m))
+  unname(round(b[grep("^treat:post", names(b))], 3))
+}
+ys  <- c(Jobs = "jobs", Bids = "bids", `Bids per job` = "bpj")
+ddd <- sapply(ys, did, ddd = TRUE)
+market <- rbind(`DiD: Treat x Post` = sapply(ys, did),
+                `DDD: Treat x Post` = ddd[1, ],
+                `DDD: Treat x Post x Programming` = ddd[2, ])
+
+# Freelancer level: share of bids in programming, two-way demeaned (balanced panel,
+# so double demeaning is exact two-way fixed effects), split by skill.
+progshare <- matrix(prog[loc], Fr, T)
+twfe <- function(rows) {
+  dm <- function(z) z - rowMeans(z) - outer(rep(1, nrow(z)), colMeans(z)) + mean(z)
+  y <- dm(progshare[rows, ])
+  d <- dm(outer(treat[home[rows]] * (1 - prog[home[rows]]), post))
+  round(sum(y * d) / sum(d * d), 3)
+}
+other <- c(`Bids, no controls` = did("bids"),
+           `Bids, controlling for lagged jobs` = did("bids", extra = " + log1p(lag_jobs)"),
+           `Programming share, all freelancers` = twfe(seq_len(Fr)),
+           `Programming share, high-skill` = twfe(which(high == 1)),
+           `Programming share, low-skill` = twfe(which(high == 0)))
+knitr::kable(market, caption = "Market level, ln(y + 1) outcomes")
+knitr::kable(data.frame(Estimate = other), caption = "Bad control and freelancer level")
+```
+
+Three lessons follow from the output. First, the market-level DiD reproduces the paper's
+pattern: demand falls by about the true 25%, supply falls by about half as much, and
+bids per job rise. The triple difference finds no programming difference in demand and a
+large one in supply, because the supply side was reallocated even though demand fell
+equally everywhere. Second, adding last month's demand as a control drives the supply
+coefficient to about zero. In the toy, the whole platform-wide supply response runs
+through demand, so conditioning on demand removes it. This is the paper's bad-control
+argument in miniature. Third, the freelancer-level split recovers who moved, because the
+simulation's movers were mostly high-skill.
+
+### Where the specimen is thin
+
+A referee reading with @sec-causal-did and @sec-causal-oster open would raise five points.
+
+- **The control group is small and different in kind.** With 85% of submarkets treated,
+  the comparison is between most of the platform and its least text- and code-oriented
+  corner. Parallel pre-trends help, but the paper's phrase "median split" invites
+  readers to picture a 50/50 division. Reporting the treated and control counts beside
+  the main table would avoid that.
+- **The freelancer sample is selected on staying.** The person-level analysis keeps
+  freelancers who bid after the release, so H2 and H3 describe the people who stayed. If
+  low-skill exposed freelancers were more likely to leave, the skill split inherits that
+  selection. Bounds, or an exit regression by skill, would show its size.
+- **The skill proxies also measure track record.** With three in four freelancers
+  unreviewed, a five-star rating separates freelancers with a record from those without
+  one, and positive pre-period earnings do the same. The tenure moderator in the
+  appendix points the same way. "Established freelancers moved" is a reading the data
+  support equally well. It also reconciles the paper with @yiu2026repositioning, who
+  find that high-skill freelancers were the *least* likely to leave an exposed domain.
+- **Two arguments about controls pull in different directions.** The appendix
+  describes lagged demand and lagged supply as mediators, so adding them biases the
+  estimate toward zero and the controlled estimate is a lower bound. The same controlled
+  estimates then feed an @altonji2005selection coefficient-stability ratio, which
+  implies that selection on unobservables would need to be about five to six times
+  selection on observables. (On bids the ratio is −0.168/(−0.168 + 0.141) ≈ 6.2; on bids
+  per job it is about 5.1.) Stability ratios assume the added controls are not affected
+  by the treatment. As the toy shows, a mediator control can move an estimate a lot or
+  a little depending on how much of the effect runs through it, so its stability says
+  little about unobserved confounders.
+- **The ratio does not follow from its parts.** With jobs at −0.221 and bids at
+  −0.168, a reader expects the log of bids per job to rise by about 0.05. The table
+  reports 0.138. The $\ln(y+1)$ transform, months with zero postings, and how the ratio
+  is aggregated could all contribute. One sentence explaining the gap would answer the
+  first question an attentive reader asks of Table 1.
+
+The paper is open about other limits: nine post-release months, one platform, and no
+data on who actually used ChatGPT. One rival mechanism remains open. Freelancers in a
+shrinking domain might move toward better-paid work whether or not a chatbot helped. The appendix finding that
+scripting-language submarkets, the easiest code for a chatbot to write, held up best
+points toward the AI-lowered-barrier reading, but it does not settle it.
+
+### Carrying the template into a marketing journal
+
+The design transfers to any marketplace where a shock reaches both sides: retail media
+networks when advertisers and sellers both adopt generative creative tools, influencer
+marketplaces after AI content tools, and review platforms where reviewers and sellers
+both write with language models. The steps carry over. Build the unit where both sides
+meet, measure each side and the ratio, state the ratio's ambiguous sign as the research
+question, rule out entry before claiming reallocation, and then move to individuals for
+the side that can relocate. Marketing referees will also expect a managerial lever. The
+authors suggest one: a platform can use demand data to find freelancer cohorts and nudge
+them toward skills in short supply. A marketing version should test such a lever rather
+than only recommend it. In the paper's genre, the managerial-implications section is the
+natural place to propose the follow-up experiment.
+
+::: {.callout-tip}
+## A checklist for the two-sided shock paper
+
+1. Measure both sides and the ratio between them; frame the research question around
+   the ratio's ambiguous sign.
+2. Nest the hypotheses so each one conditions on the last (market, stayers, movers).
+3. If the platform has no native markets, build them from the units both sides share
+   (skill tags, categories, keywords), and report how many units fall into each arm.
+4. Assign treatment from a published exposure index; justify the cutoff and show the
+   continuous and alternative-index versions.
+5. Treat time-varying platform variables as outcomes, not controls; if you add them,
+   call the estimate a lower bound and do not reuse them for a stability ratio.
+6. Say what the market-level coefficient means when sellers can move between units.
+7. When a subgroup is nested inside the treated group, write out the comparison each
+   triple-difference coefficient makes.
+8. Use a level-versus-slope model to show which side adjusts first.
+9. Rule out entry before attributing a supply pattern to incumbents moving, then
+   confirm it at the individual level.
+10. Show the payoff to moving, so the behavior has a motive.
+11. Translate effects into dollars per unit, per platform, and per person.
+12. Put robustness in a threat-by-check ledger that points to each appendix.
+:::
+
 ## The Theory-Building Paper: Naming a Construct from Hidden Data {#sec-sw-theory-building}
 
 Some papers earn their place by changing how a field looks at a phenomenon. They name
