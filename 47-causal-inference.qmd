@@ -5931,6 +5931,148 @@ observables do, scaled by $\delta$. A referee who thinks the omitted variable is
 any included control, such as targeted advertising that follows social ties, can reject
 that premise.
 
+## Testing a U-Shape: What the Squared Term Cannot Show {#sec-causal-ushape}
+
+Many hypotheses in marketing, strategy and operations predict a U or an inverted U, and
+the usual test adds a squared term to a regression. A negative linear coefficient and a
+positive squared coefficient are necessary for a U, but they are not sufficient
+[@lind2010ushape; @haans2016thinking]. A relationship that falls and then levels off
+gives the same two signs. @lind2010ushape state the test that is sufficient within the
+data. The slope must be significantly negative at the lowest observed value and
+significantly positive at the highest, and the turning point, $-\beta_1/(2\beta_2)$,
+must lie inside the observed range.
+
+@namdar2026political is a careful specimen, and its candor about the shape makes it a
+useful one. The authors link 2,279 firm-years of nonfinancial S&P 500 buyers, from 2010
+to 2020, to their suppliers through Bloomberg's supply-chain module, about 130,000
+buyer-supplier relationships in 72 countries. For each firm-year they build an exposure
+index. Each foreign supplier's share of the buyer's cost of goods sold is multiplied by
+the political-risk rating of the supplier's country (the International Country Risk
+Guide score, reversed so that higher means less stable), and the products are summed
+over foreign suppliers and divided by their number. The outcome is Tobin's $Q$, with
+firm, year and industry-by-year fixed effects. The linear and squared coefficients are
+$-0.112$ and $0.107$ in standardized units. The proposed mechanism is bargaining power.
+Suppliers in unstable countries depend more on stable foreign buyers, and buyers with
+more exposure carry more accounts payable relative to cost of goods sold, which the
+authors read as more trade credit. The channels seminar takes up that argument
+(@sec-chan-week06).
+
+The paper reports the shape the way @lind2010ushape ask. The turning point, computed in
+raw units, is 153.88 (95% interval 65.62 to 242.14). That is about the 96th percentile
+of the index, so 4.0% of firm-years lie beyond it. The marginal effect is negative
+through the 75th percentile, indistinguishable from zero at the 90th and 95th, and
+positive only in the extreme upper tail. Predicted $Q$ at the largest observed exposure
+does not differ from predicted $Q$ at the smallest ($p = 0.56$). The authors call the
+result a backward J and say that the firms on the rising side chose to be there. Two
+habits are worth copying. The turning point comes from the unstandardized regression.
+When $x$ and $x^2$ are each divided by their own standard deviations,
+$-\beta_1/(2\beta_2)$ is no longer in the units of $x$, and the paper's table note warns
+against computing it that way. The paper also reports where the turning point falls in
+the distribution, not only that it falls inside the range.
+
+What the test cannot do is find the rising arm in data that do not have one. The slope
+at the highest value is the quadratic's slope there, and the quadratic sets it from the
+curvature of the whole range. A quadratic is also symmetric about its turning point, so
+it cannot fit the lopsided backward J the authors describe. When the regressor is
+skewed, as this index is (mean 23.82, standard deviation 47.16), most of that curvature
+comes from the dense lower range. @tbl-causal-ushape simulates 2,279 observations of an
+index with about that mean and spread under two truths. In the first, harm grows more
+slowly as exposure rises but never reverses. In the second, a real rise begins at 150.
+The last column applies a simplified version of the two-lines test of
+@simonsohn2018twolines, which fits a separate line on each side of the turning point
+and asks whether the right-hand line rises. Simonsohn's own version picks the breakpoint
+with a spline and then moves it to balance power between the two lines.
+
+```{r}
+#| label: tbl-causal-ushape
+#| tbl-cap: "A quadratic and the Lind and Mehlum test under two simulated truths. The index is gamma-distributed with mean about 24 and standard deviation about 47, as in Namdar et al. (2026). The two-lines column breaks at the quadratic's turning point and reports the t-statistic on the right-hand slope and the number of observations it uses."
+set.seed(47)
+n <- 2279                                                # firm-years in the specimen
+x <- rgamma(n, shape = (24 / 47)^2, scale = 47^2 / 24)  # skewed exposure index
+
+truths <- list(
+  "Harm that levels off (no rising arm)" = -0.6 * log1p(x / 10),
+  "Harm, then a real rise past x = 150"  = -0.6 * log1p(x / 10) + 0.02 * pmax(x - 150, 0)
+)
+
+ushape <- function(y, x) {
+  fit <- lm(y ~ x + I(x^2))
+  b <- coef(fit); V <- vcov(fit); df <- fit$df.residual
+  tp <- -b[2] / (2 * b[3])                 # turning point of the fitted quadratic
+  slope_t <- function(x0) {                # t-statistic of the fitted slope at x0
+    g <- c(0, 1, 2 * x0)
+    sum(g * b) / sqrt(drop(t(g) %*% V %*% g))
+  }
+  # Lind-Mehlum: slope < 0 at min(x) and > 0 at max(x). p is the larger one-sided p.
+  p_lm <- max(pt(slope_t(min(x)), df), pt(slope_t(max(x)), df, lower.tail = FALSE))
+  # Two lines, simplified: separate slopes on each side of the turning point.
+  above <- x > tp
+  two <- summary(lm(y ~ I((x - tp) * !above) + I((x - tp) * above) + above))$coefficients
+  c(t_sq = summary(fit)$coefficients[3, 3], tp_pctile = 100 * mean(x <= tp),
+    p_lm = p_lm, right_t = two[3, 3], n_right = sum(above))
+}
+
+res <- t(sapply(truths, function(f) ushape(f + rnorm(n), x)))
+knitr::kable(
+  data.frame(Truth = rownames(res),
+             t_sq  = round(res[, "t_sq"], 1),
+             tp    = sprintf("%.1f", res[, "tp_pctile"]),
+             p_lm  = formatC(res[, "p_lm"], format = "g", digits = 2),
+             right = sprintf("%.2f (n = %d)", res[, "right_t"], res[, "n_right"]),
+             row.names = NULL),
+  col.names = c("Truth", "$t$ on squared term", "Turning point (percentile of $x$)",
+                "Lind and Mehlum $p$", "Two lines: $t$ on right-hand slope")
+)
+```
+
+Under the first truth, the squared term is strongly positive, the turning point lies
+inside the data at about the 99.6th percentile, and the Lind and Mehlum test rejects
+the null of no U with $p$ far below 0.001. Every condition passes, and the data hold no
+U. The right-hand line, fitted to the 10 observations past the turning point, does not
+rise. Under the second truth, both tests find the rise. The quadratic alone cannot tell
+the two truths apart. A slope estimated only from the observations past the turning
+point can.
+
+So the question for the specimen is which truth its upper tail resembles. The main text
+reports spline regressions with knots at the 10th, 50th and 90th percentiles and places
+the estimates in the e-companion. The slope of the last segment, beyond the 90th
+percentile, is the direct check. If it is positive and significant, the rise is in the
+data. If it is flat, the firm-value evidence fits harm that levels off, and the
+trade-credit result would have to carry the bargaining-power mechanism on its own.
+
+The index needs the same scrutiny as the shape. Write it as the product of two factors:
+the average cost share per foreign supplier, $\sum_k w_k / N$, and the cost-weighted
+average rating of the suppliers' countries, $\sum_k w_k\,\text{PI}_k / \sum_k w_k$. The
+second factor cannot exceed 100, and the country ratings in the sample average 26.03.
+Hold the first factor near its typical value, about $23.82 / 26.03 \approx 0.9$, and even
+the least stable rating the scale allows would put the index near 92, well short of the
+turning point at 153.88. A firm-year past the turning point therefore needs a large
+first factor, a few foreign suppliers that each carry a big share of its costs, whatever
+their countries. Dropping the denominator, a check the paper reports, removes the count
+but keeps the cost shares. Entering the two factors separately, in logs, would show which
+one carries the curvature, and the answer decides whether the rising arm is about
+unstable countries or about concentrated foreign sourcing. The paper also finds that the
+pattern changes with the concentration of the supply base, which is closely related to
+the first factor, so the decomposition matters for the mechanism too.
+
+The identification battery shares one weak point. The firm chooses its supplier
+countries, and that choice may track unobserved firm quality. The main instrument
+predicts exposure from country fundamentals (elections, population, GDP, GDP per capita,
+party fractionalization, polarization and gender quotas) and keeps only the fitted
+values from those covariates, leaving out the fixed effects. Leaving them out is right,
+because fitted fixed effects would bring each firm's own sourcing pattern back in. But
+country-level predictions still reach a firm only through the countries it sources
+from, so the choice the instrument is meant to remove still shapes it. The exclusion
+restriction also asks that a supplier country's GDP and population affect the buyer's
+value only through its suppliers, though the same countries can be the buyer's markets.
+A second instrument uses peers' exposure. That is a peer choice, not a peer shock as in
+@sec-causal-iv-peer-shock, and whatever pushes a segment of an industry toward unstable
+countries can also move its firms' value. The Gaussian copula correction the paper adds
+rests on assumptions reviewed in @sec-cred-marketing-debates. The authors draw the right
+conclusion themselves: the checks give converging evidence consistent with a causal
+reading, not proof. Checks that share an assumption do not test it. Count the
+assumptions, not the checks.
+
 ## Causal Prediction for Novel Unstructured Treatments {#sec-causal-prediction-unstructured}
 
 Every design to this point shares a premise so basic it is rarely stated: the
