@@ -2425,6 +2425,189 @@ article is open access under CC BY. The Mendeley kit [@babina2024aidata] posts c
 the university and Census inputs, but Compustat and CRSP are replaced by pseudo data, so
 the firm-level tables cannot be reproduced from it.
 
+### After ChatGPT: Building a Firm's Exposure to Generative AI {#sec-aiml-genai-exposure}
+
+@babina2024ai measure what a firm has invested in AI. @eisfeldt2026generative measure
+something else: how much of the work a firm already does could be done faster by a
+large language model. The first is an input the firm chose. The second is a property
+of its workforce that existed before anyone could act on it, which is what makes it
+usable as a treatment intensity when ChatGPT arrived on 30 November 2022. The paper is
+worth reading for its result, but for a marketing researcher it is more valuable as a
+template for building a firm-level measure out of text, a public taxonomy, and
+composition weights. The figures below come from the January 2026 NBER revision
+(w31222), which precedes the published article.
+
+**Step 1, score the smallest unit that has a description.** O\*NET describes 923
+occupations through 19,265 one-sentence task statements, about 22 per occupation. Each
+task $T$ gets a score $X_T \in \{1, 0.5, 0\}$ from GPT-3.5 Turbo under a rubric taken
+from @eloundou2024gpts. Direct exposure ($X_T = 1$) means using ChatGPT cuts the time
+to complete the task by at least half. Indirect exposure ($X_T = 0.5$) means ChatGPT
+alone does not, but software built on it could, at equal quality. No exposure
+($X_T = 0$) covers everything else, including cases where ChatGPT lowers output
+quality. The prompt is few-shot: a system prompt that defines the categories, two
+worked examples, then the task statement with its occupation title. The model returns
+a label and a short reason, so every label can be audited. Of all tasks, 14% are
+directly and 22% indirectly exposed.
+
+The authors are careful about what the model is doing. The categories are fixed by
+researchers, and the model plays a research assistant mapping sentences into them. It
+does not need to know its own capabilities. This is the right way to use an LLM as a
+coder, and it carries over to any marketing setting where the codebook comes from
+theory and the text comes from the field.
+
+**Step 2, aggregate to the occupation.** Occupation exposure is the mean task score,
+
+$$
+X_O = \frac{\sum_{T \in O} X_T}{\sum_{T \in O} 1},
+$$ {#eq-aiml-occ-exposure}
+
+then averaged from 8-digit O\*NET codes to 6-digit SOC codes so it can be matched to
+employment data. The mean across occupations is 23%. White-collar occupations average
+40% and blue-collar and service occupations 9%. Telemarketers, proofreaders, and
+computer programmers top the list.
+
+**Step 3, aggregate to the firm with composition weights.** Revelio Labs builds
+occupation-by-firm head counts from LinkedIn and other resume profiles. With
+$\text{EmpShare}_{f,O}$ the share of firm $f$'s employees in occupation $O$, measured in
+March 2022,
+
+$$
+X_f = \sum_{O \in f} \text{EmpShare}_{f,O} \, X_O .
+$$ {#eq-aiml-firm-exposure}
+
+This yields exposures for 2,518 listed firms with a mean of 35% and a standard
+deviation of 8%. Industry (3-digit NAICS) explains only 31% of the variance, so most of
+the signal sits inside industries.
+
+@eq-aiml-firm-exposure has the same structure as a shift-share variable: fixed shares
+times unit-level scores. The weights are measured eight months before the shock, which
+keeps the firm from choosing them in response to it. The identification questions the
+shift-share literature raises about where the variation comes from, shares or scores,
+apply here as well [@goldsmithpinkham2020bartik; @borusyak2022shiftshare]. In the
+language of @sec-construct-vs-variable, $X_f$ is a formative composite: occupations
+define the firm's exposure rather than reflect it, so internal-consistency statistics
+are the wrong diagnostics for it.
+
+**Step 4, split the score by which tasks are exposed.** An occupation is a bundle of
+tasks, and losing a peripheral task to a machine is not the same as losing the job's
+reason to exist. O\*NET labels a task as core for an occupation when its relevance
+exceeds 67% and its importance rating exceeds 3.0, and as supplemental otherwise. The
+share of an occupation's exposure that comes from supplemental tasks is
+
+$$
+\text{ShareSupp}_O = \frac{\sum_{T \in O,\ \text{supp}} X_T}{\sum_{T \in O} X_T},
+$$ {#eq-aiml-sharesupp}
+
+and the firm version weights it by $\text{EmpShare}_{f,O}\,X_O$. The prediction is
+directional. Exposure through core tasks (a proofreader's error correction) points to
+substitution. Exposure through supplemental tasks (an architect's maintenance manuals)
+points to complementarity, since freeing time on side tasks can raise demand for the
+core. On average 77% of exposure comes from core tasks. After ChatGPT, a
+one-standard-deviation rise in occupation exposure goes with about 8% fewer job
+postings. The decline comes from core-task exposure, while exposure through
+supplemental tasks goes with higher demand, and wages follow the same split.
+
+**Step 5, separate the construct from its look-alike.** A firm can gain from generative
+AI because of who it employs or because of what it sells. The authors build four
+product-exposure proxies: a GPT-3.5 yes/no reading of the 10-K business description, an
+AI keyword count in the same section, a Goldman Sachs list of near-term AI
+beneficiaries, and the resume-based AI skill share of @babina2024ai. They check the four
+against an outside benchmark, industry AI use in the Census Business Trends and Outlook
+Survey, and show they correlate only modestly with each other, so each captures a
+different side of product exposure. Within-industry sorts (3-digit NAICS and the
+10-K-based industries of @hoberg2016tnic) and dropping tech sectors leave the labor
+result intact.
+
+**Step 6, test the measure where money is at stake.** Stocks are sorted into quintiles
+on $X_f$ with NYSE breakpoints and value-weighted. The long-short "Artificial Minus
+Human" portfolio earns about 0.45% per day over 30 November to 14 December 2022, about
+5% over the two weeks, with similar factor-adjusted alphas. The effect is larger for
+firms with more data assets, proxied by a GPT score (0 to 3) of data mentions in the
+10-K and by the share of data-management workers. The authors are explicit that this is
+a joint test: the LLM must score tasks sensibly and the market must price that. A null
+would not have said which half failed.
+
+#### What to copy for marketing measurement
+
+1. **Find the public unit of description.** O\*NET did for jobs what a marketer can get
+   from product attribute lists, ad copy, app store descriptions, or review sentences.
+   Score that unit, then aggregate with weights you can defend: sales mix for a brand,
+   spend mix for an ad portfolio, traffic mix for a site.
+2. **Anchor the rubric in a behavioral threshold.** "Halves the time at equal quality"
+   is checkable in a way "is related to AI" is not. A marketing analog is "would a
+   typical shopper notice this claim before purchase" instead of "is this ad
+   informative."
+3. **Ask the model for its reason.** The explanation is the audit trail and the cheapest
+   way to catch a misread codebook.
+4. **Report three agreement numbers.** Model run to run (88% to 96% here), model to
+   human (72% to 86%), and human to human (73% to 83%). The third is the benchmark the
+   other two should be read against. Report chance-corrected agreement as well. When
+   only 14% of tasks are directly exposed, two coders who both say "not exposed" most of
+   the time agree about 76% of the time by chance, so 80% raw agreement is a modest
+   $\kappa$ (@eq-02-kappa). The chunk below works this through.
+5. **Show discriminant validity against the nearest constructs.** The authors regress
+   occupation exposure on the routine and non-routine skill scores of the automation
+   literature and show firm exposure is not a proxy for size, Tobin's Q, ROA, labor
+   intensity, or tangibility ($R^2$ between 0.6% and 10.7%).
+6. **Rule out the look-alike with several independent proxies** that are themselves
+   checked against an external benchmark.
+7. **Use the composition of the score to make a signed prediction** and test it on an
+   outcome the measure was not built from. That is nomological validity, and it is
+   much harder to fake than face validity.
+
+Limits to keep in view. Resume data over-represent white-collar workers. The weights
+are one snapshot. Tasks are equally weighted in the main measure. Exposure is a
+potential, not adoption, and a two-week return reflects expectations rather than
+realized cash flows, which the paper examines separately through analyst forecasts,
+earnings, and hiring.
+
+```{r}
+#| label: aiml-genai-exposure-toy
+# Toy version of the task -> occupation -> firm exposure pipeline
+# (Eisfeldt et al. 2026, eqs. above). Scores: 1 direct, 0.5 indirect, 0 none.
+tasks <- data.frame(
+  occ   = c(rep("copywriter", 4), rep("analyst", 4), rep("merchandiser", 4)),
+  score = c(1, 1, 0.5, 0,   1, 0.5, 0.5, 0,   0, 0, 0.5, 0),
+  core  = c(TRUE, TRUE, FALSE, TRUE,  FALSE, TRUE, FALSE, TRUE,
+            TRUE, TRUE, FALSE, TRUE)
+)
+occ <- do.call(rbind, lapply(split(tasks, tasks$occ), function(d) data.frame(
+  occ       = d$occ[1],
+  X_O       = mean(d$score),                                    # occupation exposure
+  sharesupp = if (sum(d$score) > 0) sum(d$score[!d$core]) / sum(d$score) else NA
+)))
+occ
+
+emp <- data.frame(                                               # employment shares
+  firm  = rep(c("agency", "retailer"), each = 3),
+  occ   = rep(c("copywriter", "analyst", "merchandiser"), 2),
+  share = c(0.6, 0.3, 0.1,   0.05, 0.15, 0.8)
+)
+emp <- merge(emp, occ, by = "occ")
+firm <- do.call(rbind, lapply(split(emp, emp$firm), function(d) {
+  w <- d$share * d$X_O
+  data.frame(firm = d$firm[1], X_f = sum(w),
+             sharesupp_f = sum(w * d$sharesupp, na.rm = TRUE) / sum(w))
+}))
+firm
+
+# Raw agreement vs. Cohen's kappa when the positive class is rare.
+kappa_from <- function(p_o, p1, p2 = p1) {
+  p_e <- p1 * p2 + (1 - p1) * (1 - p2)
+  c(raw = p_o, chance = round(p_e, 3), kappa = round((p_o - p_e) / (1 - p_e), 2))
+}
+rbind(direct_only  = kappa_from(0.80, p1 = 0.14),   # ~14% of tasks directly exposed
+      any_exposure = kappa_from(0.80, p1 = 0.36))   # ~36% directly or indirectly
+```
+
+In the toy firms, the agency's exposure (0.54) runs mostly through its copywriters'
+core tasks, which reads as substitution. The retailer's lower exposure (0.21) comes
+mostly from supplemental tasks, which reads as complementarity. The kappa lines assume both coders label positives at the population rates, which the
+paper does not report for its 100-task validation sample, so read them as an
+illustration of the base-rate problem rather than as the paper's reliability. At the
+same 80% raw agreement, $\kappa$ is about 0.17 when the positive class is 14% of tasks
+and about 0.57 when it is 36%. The coarser category is the more reliable one to code.
+
 ## Key Takeaways
 
 - The **prediction–inference distinction** (@eq-aiml-dgp) is the organizing idea:
@@ -2469,3 +2652,9 @@ the firm-level tables cannot be reproduced from it.
   for—with allocation and conflict resolution comparatively stable
   [@devigili2026skill]. Both can be true, and marketing operations sits squarely in the
   deprioritized set (@sec-aiml-skill-deprioritization).
+- **A firm-level measure can be built from text, a public taxonomy, and composition
+  weights.** @eisfeldt2026generative score 19,265 O\*NET tasks with an LLM under a fixed
+  rubric, average to occupations, weight by each firm's pre-shock occupation mix, split
+  the score into core and supplemental tasks for a signed prediction, and validate
+  against human coders, look-alike constructs, and stock returns around ChatGPT's
+  release (@sec-aiml-genai-exposure).
