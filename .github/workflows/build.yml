@@ -39,8 +39,12 @@ jobs:
             any::downlit
             any::xml2
 
+      # --profile ci (_quarto-ci.yml) sets freeze: true; see publish.yml.
+      - name: List chapters whose _freeze is behind their source
+        run: sh .github/scripts/stale-freeze.sh
+
       - name: Render HTML (uses committed _freeze)
-        run: quarto render --to html
+        run: quarto render --to html --profile ci
 
       - name: Upload rendered book
         if: always()

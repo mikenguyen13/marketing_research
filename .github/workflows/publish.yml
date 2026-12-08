@@ -48,8 +48,14 @@ jobs:
       # render reuses it (no chapter R packages needed) and just rebuilds HTML +
       # Mermaid. The published artifact Posit serves is the HTML _book/; PDF/EPUB
       # re-execute uncached chapters on the fresh runner and are not the deploy path.
+      # --profile ci (_quarto-ci.yml) sets freeze: true, so a chapter edited since
+      # its last local render renders from its cache instead of re-executing here
+      # without its R packages. The step before it names those chapters.
+      - name: List chapters whose _freeze is behind their source
+        run: sh .github/scripts/stale-freeze.sh
+
       - name: Render book (HTML; uses committed _freeze)
-        run: quarto render --to html
+        run: quarto render --to html --profile ci
 
       - name: Publish to Posit Connect
         env:
