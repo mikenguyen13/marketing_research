@@ -1900,6 +1900,160 @@ and the moderators that shrink it are measuring anticipation as much as they are
 measuring value.
 
 
+## Chosen, Forced, and Imposed Events {#sec-mf-voluntary-involuntary}
+
+The two preceding sections study opposite kinds of announcement. A carbon goal
+(@sec-mf-carbon) is a commitment the firm chose to make, at a time of its choosing.
+A Russia exit (@sec-mf-geopolitical) is a choice forced by a shock that hit every
+firm in the industry at once. Marketing event studies also cover a third kind,
+events imposed on the firm with no choice at all: an endorser's scandal, a
+regulator's decision, a data breach. Where an event falls on this spectrum decides
+what its abnormal return measures, and it is easy to lose track of, because the
+three kinds often sit in the same sample. This section gives a marketing-focused
+summary. The general treatment, with the econometrics and a longer checklist, is in
+the event-study chapter of
+[A Guide on Data Analysis](https://mikenguyen13.github.io/data_analysis/sec-event-studies.html#sec-voluntary-involuntary-events).
+
+### Two Layers of Discretion
+
+Every event carries two codes. The first is who set off the underlying event: the
+firm, or someone outside it. The second is who controlled the disclosure: a rule
+that fixes its timing and content, or the firm. A product launch is chosen and
+announced at the firm's discretion. A completed acquisition is chosen, but U.S.
+rules require a Form 8-K within four business days. A cyberattack is imposed, and
+until the SEC added Item 1.05 to Form 8-K in 2023, how and when investors heard of
+it was largely up to the firm. @tbl-mf-volinvol organizes common marketing events
+along the first layer.
+
+| Kind of event | Marketing examples | What the abnormal return measures | Main threat |
+|---|---|---|---|
+| Chosen by the firm | Product launches [@sood2009a], brand name changes, carbon goals [@schnabel2026carbon], changes in the chief marketing officer [@boyd2010chief] | The news in the action plus what the choice reveals about management's private information | Selection on private information, and anticipation that shrinks the return by $(1 - p_i)$ as in @eq-mf-anticipation |
+| Forced by a shock, response chosen | Recall strategy after a product-harm crisis [@chen2009does], exit from a sanctioned market [@kovalenko2026geopolitical], response to a breach | A mixture of the shock and of what the chosen response reveals about how severe the shock was | Comparing responses confuses the effect of the response with the severity that drove it |
+| Imposed on the firm | Endorser scandals [@knittel2014celebrity], regulatory rulings, cyberattacks [@kamiya2021risk] | The value of the shock, net of what the market had already anticipated | Disclosure timing and selection when the firm controls how investors learn of the shock |
+
+: Chosen, forced, and imposed marketing events, with what the abnormal return measures for each. {#tbl-mf-volinvol}
+
+The classification is a design choice, and the boundaries are contested. Firms
+rarely say that an executive was fired, so studies of executive turnover infer
+forced departures from press coverage and the stated reason, and @gentry2021database
+release an open database that codes the reason for each S&P 1500 chief executive
+departure. Write the rule before looking at returns, and show that the results
+survive moving the ambiguous cases from one group to the other.
+
+### The Recall Paradox
+
+@chen2009does study product recalls overseen by the Consumer Product Safety
+Commission from 1996 to 2007. Firms that managed the recall proactively, responding
+quickly to consumer complaints, lost more market value than firms that responded
+passively, whatever the firm and product characteristics. Their explanation is that
+investors read a proactive recall as a sign that the harm was severe enough that the
+firm had no choice but to act swiftly. The finding does not say that acting
+proactively destroys value. It says that the choice of strategy carries information
+about severity, which the researcher does not observe and the market does.
+@Liu_2017 follow recalls over the longer run and model how crisis management
+strategies moderate the effect of recall volume on firm value, and @cleeren2017marketing
+review the wider product-harm literature.
+
+The chunk below builds a world in which proactive action raises value by 0.5
+percentage points, holding severity fixed, but firms act proactively when the defect
+is severe or when acting happens to be cheap. The researcher sees severity only
+through a noisy measure, such as injury reports, with reliability 0.5.
+
+```{r mf-volinvol-recall, message=FALSE, warning=FALSE}
+set.seed(2009)
+n   <- 2000   # recalls per sample
+tau <- 0.5    # value gained by acting proactively, holding severity fixed (pp)
+
+recall_est <- t(replicate(200, {
+  sev       <- rnorm(n)                     # defect severity, known to the firm
+  cost      <- rnorm(n)                     # moves the strategy, not the value
+  proactive <- as.numeric(1.2 * sev + 0.8 * cost + rnorm(n) > 0)
+  car       <- -1 - 1.5 * sev + tau * proactive + rnorm(n, 0, 2)
+  proxy     <- sev + rnorm(n)               # e.g., injury reports, reliability 0.5
+  stage1    <- fitted(lm(proactive ~ cost)) # two-stage least squares by hand
+  c("No control"          = coef(lm(car ~ proactive))[[2]],
+    "Severity proxy"      = coef(lm(car ~ proactive + proxy))[[2]],
+    "IV (cost shifter)"   = coef(lm(car ~ stage1))[[2]],
+    "True severity"       = coef(lm(car ~ proactive + sev))[[2]])
+}))
+
+knitr::kable(
+  data.frame(Estimator = colnames(recall_est),
+             Mean = colMeans(recall_est), SD = apply(recall_est, 2, sd),
+             row.names = NULL),
+  digits = 2
+)
+```
+
+Over 200 samples, the raw comparison puts proactive recalls about 1.1 percentage
+points below passive ones, the sign @chen2009does report, although the true effect
+of acting proactively is positive. A noisy severity measure removes less than half
+of the bias. The variable that moves the strategy without moving value recovers the
+effect, with a standard error about three times larger, and in real data that
+exclusion has to be argued from the setting. The same logic applies to any
+response to a crisis: an apology, a price cut, a withdrawal of advertising, a
+product redesign. The response reveals what the firm knows about the damage, so a
+contrast between responses is also a contrast between crises.
+
+### Breaches and the Disclosure Layer
+
+Data breaches show why the second layer matters even when the event is imposed.
+@kamiya2021risk document shareholder losses after successful cyberattacks, and
+@martin2017data study how data breaches and firms' privacy practices affect customer
+and firm performance. @amir2018firms compare attacks that firms disclosed with
+attacks that were withheld and later revealed by outsiders. Withheld attacks were
+followed by an equity decline of about 3.6% in the month of discovery, disclosed
+attacks by about 0.7%. Managers appear to disclose the milder attacks and withhold
+the severe ones, so a sample of firm-announced breaches understates what breaches
+cost. A study of privacy events should record who revealed each event and compare
+the two groups. Item 1.05 narrows this discretion but does not remove it, because
+the four-day clock starts when the firm decides the incident is material.
+
+### Separating Marketing Choices from Firm Events
+
+@bochkay2026capturing propose a simple measure of what is happening to a firm: the
+number of event-driven Form 8-K items it filed over the previous four quarters.
+They classify 27 of the 31 items in their sample period as event-driven, leaving
+out the earnings release (Item 2.02), Regulation FD disclosures (Item 7.01), other
+events (Item 8.01), and exhibits (Item 9.01), because the first three carry a large
+voluntary component. Several event-driven items are marketing events in disguise:
+material agreements with customers, distributors or licensors and their
+termination (Items 1.01 and 1.02), exit costs from closing stores or dropping
+product lines (Item 2.05), and impairments that can include brand and goodwill
+write-downs (Item 2.06). Departures of a chief marketing officer appear under Item
+5.02 only when that officer is one of the named executive officers, so many reach
+investors through a press release the firm chose to issue.
+
+The measure matters for marketing research that reads strategy from disclosure. In
+a sample of 90,051 firm-quarters from 2005 to 2018, a one standard deviation
+increase in the count goes with a 5% change in management's prepared remarks on the
+next earnings call, relative to the median, and it predicts changes in the business
+description, risk factors and MD&A of periodic reports. The brand-focus and
+customer-focus indices in @sec-mf-focus are built from the same calls. A shift in a
+firm's index can be a change in strategic emphasis, or it can be management talking
+about an acquisition, a lost contract or a restructuring that just happened. Adding
+the trailing event-driven count as a control separates the two. In the two
+disclosure studies @bochkay2026capturing revisit, the control shrinks the effect of
+accounting changes on MD&A modifications by 28% to 43%, and the effect of 10-K
+readability on analyst forecast errors and dispersion by 32% and 30%. Much of what
+looks like a disclosure effect can be a firm-event effect.
+
+### Checklist for Marketing Event Studies
+
+1. Code each event twice: who set it off, and who controlled its disclosure.
+   Report how many events fall in each cell of @tbl-mf-volinvol.
+2. Date each event from its first public revelation, and record the filing date and
+   the lag between them.
+3. For chosen events, describe the average return as the reaction among firms that
+   chose to act, and model the choice before interpreting cross-sectional slopes.
+4. Do not read a difference between voluntary and forced responses as the effect of
+   choosing. The responses differ because the crises differ.
+5. For imposed events, ask whether the firm controlled what investors learned, and
+   compare firm-disclosed events with events revealed by others.
+6. When the outcome is built from disclosure text, control for concurrent firm
+   events with the trailing count of event-driven 8-K items.
+
+
 ## Marketing, Information, and the Stock Market
 
 Beyond discrete deals, a growing literature studies how marketing assets shape the
