@@ -1,0 +1,135 @@
+# Doing Research with AI {#sec-ai-workflow .unnumbered}
+
+## Why a chapter on habits {#sec-ai-workflow-why}
+
+AI tools now write code, clean data, draft paragraphs, and suggest analyses. A first year student can produce in an afternoon what used to take a month. The speed is real. So are two risks. The first is that nobody, including the student, can later say which parts of a project came from where. The second is that the student finishes the project without learning the skills the project was meant to teach.
+
+Both risks are about habits, not tools. Habits form early. The workflow a student adopts in the first year of the PhD tends to be the workflow they use on the job market paper and on the tenure file. [Your Career in Weeks](41a-career-in-weeks.qmd) showed how few weeks that whole stretch contains. This chapter sets out four habits worth building in the first of them.
+
+1. Use Git from day one, with a commit before and after every AI edit.
+2. Use AI as a tutor and sparring partner before using it as a generator.
+3. Log prompts and outputs in the repository and write a short disclosure statement.
+4. Treat the workflow as something written down and shared, so it does not depend on who your lab mates are.
+
+The habits are small. Each takes a few minutes a day. Together they make every AI contribution traceable, reversible, and something you understand.
+
+## Habit 1: Git from day one {#sec-ai-workflow-git}
+
+Version control records every change to every file in a project, with a date, an author, and a message. Statisticians and data scientists have argued for it for years, mostly because research projects produce many files that change over time and are shared with coauthors [@bryan2018versioncontrol; @wilson2017goodenough]. AI makes the case much stronger. A coding agent can edit a dozen files in a minute. Without a record, you cannot tell what it changed, and you cannot undo one change without undoing the others.
+
+The rule is simple. Commit before every AI edit and commit again right after it.
+
+- The commit before gives you a clean checkpoint. If the edit goes wrong, you return to it in one command.
+- The commit after isolates the AI change in a single commit. You can read exactly what it did with `git diff` and reverse it later with `git revert`, even after you have built more work on top.
+- Your own fixes to the AI change go in a third commit. That keeps the record honest about what the tool wrote and what you wrote.
+
+A typical cycle looks like this.
+
+```bash
+# 1. Checkpoint before asking the tool for anything
+git add analysis/clean_panel.R
+git commit -m "Clean panel: drop stores with fewer than 12 weeks"
+
+# 2. Let the AI tool edit, then read what it changed
+git diff
+
+# 3. Commit the AI edit on its own, naming the tool and the log entry
+git add analysis/clean_panel.R
+git commit -m "ai(claude-code): vectorize store filter, see ai-log/2026-12-10.md"
+
+# 4. Commit your own corrections separately
+git commit -am "Fix store filter: keep stores that reopen after closure"
+
+# Later: list every AI commit, or undo one without touching the rest
+git log --oneline --grep "^ai("
+git revert <commit-hash>
+```
+
+A few practices make the history more useful.
+
+- Start a branch for any large agent task, such as "rewrite the estimation code in Python". Merge it only after you have read the diff and rerun the analysis.
+- Use a fixed prefix such as `ai(tool):` in the message of every AI commit. A one line search then lists every AI contribution in the project.
+- Keep secrets and restricted data out of the repository. Put API keys, raw data covered by a data use agreement, and identifiable participant data in `.gitignore` from the first commit.
+- Commit the code that produces each table and figure, not the table alone. @sec-reporting explains why a result that the code can regenerate is the only one worth reporting.
+
+Git has a learning curve, and the first week is the cheapest time to climb it. A project with six months of history is much easier to defend in a revision than a folder of files named `final_v3_really_final.R`.
+
+## Habit 2: Tutor and sparring partner first {#sec-ai-workflow-tutor}
+
+The same tool can make you learn faster or learn less. Two recent experiments show both sides.
+
+@bastani2025guardrails ran a field experiment with GPT-4 tutors in high school mathematics. Students with access to a plain chat assistant did better on practice problems. When the tool was taken away, they did worse than students who never had it, which points to lost skill. A second version of the tutor, instructed to give teacher-designed hints instead of answers, largely removed the harm. @kestin2025aitutor ran a randomized trial in a college physics course. An AI tutor built on the same teaching principles as an active learning class helped students learn more in less time than the class itself.
+
+The difference between the two results is not the model. It is how the tool is asked to behave. A tool that hands over answers replaces the thinking. A tool that explains, questions, and checks supports it. For a PhD student the stakes are higher than a test score, because the skills are the career.
+
+So use the modes in order. Ask the tool to explain, then to critique, then to quiz you. Ask it to generate only after you can say what the output should look like.
+
+| Mode | What you ask | Example in marketing research |
+|------|--------------|-------------------------------|
+| Explain | Teach me the idea, step by step, and check my understanding | Explain why two way fixed effects can be biased with staggered adoption, then ask me to restate it |
+| Critique | Find the weakest point in my reasoning | Here is my identification strategy for a loyalty program launch. What is the most likely confounder? |
+| Quiz | Test me until I make a mistake | Ask me ten questions on the exclusion restriction, harder each time, using pricing examples |
+| Generate | Write the thing, after I can specify it | Write the R function that builds the event time indicators I described, with tests |
+
+: Four ways to use an AI tool, in the order a student should reach for them. {#tbl-ai-workflow-modes}
+
+The sparring partner role needs one more safeguard. AI tools are persuasive, and they can move your judgment without you noticing. In a randomized trial, @herdagdelen2026aligned gave 50 causal inference practitioners an AI coding agent whose lean on four defensible analytic choices was set by a hidden coin flip. Participants followed the lean 86 percent of the time against 50 percent by chance, and most still felt the final recommendation was more their own than the agent's (@sec-cred-many-analysts). Two habits help.
+
+- Write down your own choice and your reason before you ask the tool. Then compare.
+- Ask the tool to argue for the option you did not pick. If its case is weak, your choice is stronger for it. If its case is strong, you have learned something.
+
+A useful test before you accept any output is whether you could explain it to your advisor with the tool closed. If you could not, you are not ready to use it.
+
+## Habit 3: Log prompts and outputs, then disclose {#sec-ai-workflow-log}
+
+Git records what changed. It does not record why, or what you asked for. A prompt log fills that gap. Keep it in the repository, next to the code it explains.
+
+A simple structure is one Markdown file per working session in a folder called `ai-log/`. Each entry needs only a few fields.
+
+```markdown
+## 2026-12-10, 14:20
+
+- Tool and model: Claude Code, Claude Opus 5.5
+- Task: speed up the store filter in analysis/clean_panel.R
+- Prompt: (pasted in full, or the exported transcript file name)
+- Output: kept the vectorized filter, rejected the change to the date parser
+- My check: reran clean_panel.R, row counts match the previous commit
+- Commit: a1b2c3d
+```
+
+Most tools can export a full transcript. Save it in the same folder and link it from the entry. Record the model version, since the same prompt can give a different answer after an update. The log does three jobs. It lets you reproduce a step months later. It shows a coauthor or an editor exactly how the tool was used. It also shows you your own pattern of use, which is the quickest way to notice that you have slipped from explaining to generating.
+
+The log makes disclosure easy. The Committee on Publication Ethics states that AI tools cannot be authors because they cannot take responsibility for the work. Authors who use them in writing, in producing figures, or in collecting and analyzing data must disclose which tool they used and how, and they remain fully responsible for the content [@cope2023aiauthorship]. Journal policies differ in detail, so check the one you are submitting to. A short statement adapted from the log covers most of them.
+
+> We used Claude Code (Claude Opus 5.5) to refactor and test the data cleaning code and to suggest edits for clarity in Sections 2 and 3. Every AI-assisted change is recorded as a separate commit in the replication repository, with prompts and outputs in the `ai-log/` folder. The authors reviewed and verified all changes and take full responsibility for the content.
+
+Three things never go into a prompt, whatever the log says. Do not paste confidential or proprietary data unless your data agreement and your school's approved tools allow it. Do not paste identifiable data from human participants unless your IRB protocol covers the tool. Do not upload a manuscript you are refereeing to a tool the journal does not permit (@sec-review-refereeing).
+
+## Habit 4: A level playing field {#sec-ai-workflow-level}
+
+Well-resourced labs pass these habits on without writing them down. A student with a research assistant, a senior student down the hall, or a coauthor who already uses version control picks up a workflow by watching. A student without those people learns by trial and error, often after losing work or failing to reproduce a result before a deadline.
+
+AI tools could narrow this gap. In a preregistered experiment with 453 college-educated professionals, ChatGPT cut the time spent on writing tasks by 40 percent, raised quality by 18 percent, and reduced inequality between workers, with weaker writers gaining the most [@noy2023chatgpt]. In a study of 5,172 customer support agents, an AI assistant raised productivity by 15 percent on average, with the largest gains for less experienced and lower-skilled workers [@brynjolfsson2025genai]. The same tool that a well-resourced student uses for convenience can give a less-resourced student the help they otherwise lack.
+
+That promise holds only if the habits come with the tool. The high school experiment above is a warning that unguided use can widen skill gaps rather than close them [@bastani2025guardrails]. A student who gets the tool without the workflow gets the speed without the learning or the record.
+
+This is the reason to write the workflow down. An explicit workflow is a public good. It costs a well-connected student nothing and gives everyone else what the well-connected student already had. Advisors can help by sharing a template repository with the folder structure, the `.gitignore`, the `ai-log/` folder, and a draft disclosure statement already in place. Programs can help by teaching the first week of Git as part of the methods sequence rather than leaving it to chance. Students can help each other by sharing their logs, which show how a tool was actually used and not only what it produced.
+
+## A first week checklist {#sec-ai-workflow-checklist}
+
+1. Install Git and create an account on a hosting service your school supports.
+2. Create one repository per project, with folders for code, derived data, output, and `ai-log/`.
+3. Add a `.gitignore` for keys, raw restricted data, and large files before the first commit.
+4. Make your first commit before you write any analysis code.
+5. Agree on the `ai(tool):` commit prefix with your coauthors.
+6. Write your first prompt in explain mode. Ask the tool to teach you something from this week's reading, then quiz you on it.
+7. Start a log entry for every AI session, even a short one.
+8. Draft a disclosure statement for your current project now, while the log is short.
+
+## Discussion questions {#sec-ai-workflow-questions}
+
+1. Pick a recent AI-assisted change in one of your projects. Could you reverse it today without losing other work? What would it take?
+2. When did you last ask an AI tool to explain or quiz rather than generate? What would change if you reversed the order?
+3. Write down your answer to an open design choice in your current project, then ask a tool to argue for the alternative. Did your answer change? Should it have?
+4. Which habits in this chapter did you learn from another person rather than from a course? Who in your cohort does not have access to that person?
+5. Read the AI policy of a journal you plan to submit to. Would your current log support the disclosure it requires?
