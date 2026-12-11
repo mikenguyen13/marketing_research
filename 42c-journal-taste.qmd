@@ -1,0 +1,670 @@
+# How Journal Taste Moves: Paper Types Across the UTD24 and FT50, 2000 to 2026 {#sec-journal-taste}
+
+```{r}
+#| label: setup-journal-taste
+#| include: false
+library(ggplot2)
+jt <- function(f) read.csv(file.path("data", "journal-taste", f), stringsAsFactors = FALSE)
+pct <- function(x, d = 0) paste0(formatC(100 * x, format = "f", digits = d), "%")
+pp <- function(x, d = 1) formatC(100 * x, format = "f", digits = d)
+
+fp   <- jt("field_period_types.csv")
+fpb  <- jt("field_period_types_balanced.csv")
+sl   <- jt("trend_slopes.csv")
+st   <- jt("style_trends.csv")
+jr   <- jt("journal_recent.csv")
+val  <- jt("validation_metrics.csv")
+f30  <- jt("forecast_2030.csv")
+bts  <- jt("backtest_summary.csv")
+edp  <- jt("editor_pooled_test.csv")
+ede  <- jt("editor_events.csv")
+cov  <- jt("jy_coverage.csv")
+jys  <- jt("jy_types.csv")
+fy   <- jt("field_year_types.csv")
+rel  <- jt("validation_reliability.csv")
+
+sh  <- function(f, t, p, d = fp) d$share[d$field == f & d$type == t & d$period == p]
+shb <- function(f, t, p) sh(f, t, p, fpb)
+stv <- function(f, p, v) st[[v]][st$field == f & st$period == p]
+slv <- function(f, t, v) sl[[v]][sl$field == f & sl$type == t]
+vt  <- function(t, v) val[[v]][val$split == "test" & val$type == t]
+fc  <- function(f, t, v) f30[[v]][f30$field == f & f30$type == t]
+bt  <- function(t, v) bts[[v]][bts$type == t]
+
+n_journals <- length(unique(cov$journal))
+n_all      <- sum(cov$n_research[cov$year <= 2026])
+n_abs      <- sum(jys$n[jys$year <= 2026])
+mk_bal     <- unique(fpb$journals[fpb$field == "Marketing"])[1]
+```
+
+Every PhD student is told to "know the journal". The advice is usually anecdotal: a
+senior colleague remembers what an editor liked, or a reviewer's comment becomes
+folklore. This chapter replaces the anecdotes with counts. It classifies every research
+article published in `r n_journals` journals (the union of the UTD24 list, the 2016
+*Financial Times* 50, and the three journals added in the April 2026 FT50 revision)
+from 2000 to 2026 by the kind of paper it is, and then asks five questions. What kinds
+of papers exist across business fields? How has the mix changed? How has the way papers
+are written changed? Do editors move the mix? And what can be predicted about the next
+five years, with predictions specific enough to be wrong?
+
+The chapter complements @sec-field-dynamics, which tracks *topics* and method
+*keywords* in the four leading marketing journals. Here the unit is the *design* of a
+paper (how its evidence or argument is produced), and the scope is every business
+field. Several patterns that look like marketing's own history turn out to be shared
+across fields, and a few do not.
+
+::: {.callout-note}
+## What the numbers can and cannot carry
+
+Every share in this chapter comes from a dictionary classifier applied to titles and
+abstracts, validated against blind codes of `r sum(val$n_coded[val$split == "all" & val$type == "archival"])`
+abstracts made from a written codebook. The classifier is good at some types and weak at others
+(@sec-jt-validation). Trends within a type are more trustworthy than levels, and
+levels are more trustworthy for experiments and optimization than for archival or
+conceptual work. Where a claim rests on a weak measure, the text says so.
+:::
+
+## A Map of Paper Types {#sec-jt-types}
+
+The list of paper types that students usually start with (empirical, causal,
+descriptive, conceptual, analytical, game theory, combinations, lab experiments, field
+experiments, surveys) mixes three different things. Some items are *designs*, ways of
+producing evidence: a lab experiment, a survey, an archival panel. Some are *claims*: a
+paper is causal or descriptive because of what it asserts, and it can make either
+claim with several designs. And some are *families*: "empirical" covers every design
+that uses data, and game theory is one kind of analytical model. Keeping the three
+apart prevents a common confusion, such as calling a difference-in-differences paper
+"empirical, not causal" or a lab experiment "causal, not empirical". It is both.
+
+@tbl-jt-types lists the design types the classifier measures, grouped into design
+families, with the fields where each is common and the genre sections of
+@sec-scientific-writing that dissect a specimen. A paper can belong to several types at once.
+A paper is *multi-method* when it uses designs from two or more families, for example
+an archival study plus a lab experiment.
+
+| Family | Type | What it is | Where it is common | Specimen in this book |
+|---|---|---|---|---|
+| Model | Analytical | Formal economic or game-theoretic model solved for equilibria, optimal contracts or comparative statics | Economics, finance theory, OM, marketing science | @sec-sw-formal-behavioral |
+| Model | Optimization | Optimization model, algorithm, heuristic or approximation with performance guarantees | OR, IJOC, MSOM, POM | @sec-sw-decision-support |
+| Model | Simulation | Agent-based or computational model whose output is the evidence | Management, innovation | @sec-sw-simulation |
+| Conceptual | Conceptual | Theory, framework, typology or propositions without new data | AMR, AMAnnals, JM's conceptual track | @sec-sw-theory-building |
+| Review | Review and meta-analysis | Synthesis of a literature, including meta-analysis and bibliometrics | Management, entrepreneurship | |
+| Lab experiment | Lab and online experiment | Randomized experiments with participants in a lab, online panel or vignette | Psychology, consumer behavior, OB, behavioral accounting | @sec-sw-emb |
+| Field experiment | Field experiment | Randomization in a natural setting (RCT, A/B test) | Marketing, IS, economics | @sec-sw-emerging-field |
+| Observational | Quasi-experiment | Causal claim from observational data through DiD, IV, RDD, synthetic control or a natural experiment | Finance, accounting, economics, IS | @sec-sw-emb-roads |
+| Observational | Structural | Estimated economic model with counterfactuals | Quantitative marketing, IO, finance | @sec-sw-structural |
+| Observational | Archival | Secondary or observational data analyzed with regressions or event studies | Finance, accounting, strategy | @sec-sw-descriptive |
+| Survey | Survey | Questionnaire data from respondents, including SEM and scale development | OB, HRM, IS, entrepreneurship | |
+| Qualitative | Qualitative | Interviews, ethnography, case studies, grounded theory, process studies | Organization studies, ASQ, AMJ, IS | @sec-sw-theory-building |
+
+: Design types measured in this chapter. Families are the unit for the multi-method count. {#tbl-jt-types}
+
+The classifier also tags features that cut across designs: machine learning or text
+methods as a tool, design science (building and evaluating an IT artifact, as in
+@sec-sw-design-science), a new method or measure as the contribution, a descriptive
+contribution, a prescriptive contribution (what a decision maker should do), a new
+phenomenon, and replication. Several genres discussed elsewhere in this book are
+better understood as combinations of these building blocks than as new designs:
+
+- The **abductive paper** (@sec-sw-peebi) starts from a puzzling pattern and argues to
+  the best explanation, usually with archival data.
+- The **decomposition paper** (@sec-sw-decomposition) splits an aggregate change into
+  parts.
+- The **new-phenomenon paper** (@sec-sw-new-phenomenon) defines an emerging practice
+  and asks whether it matters, and it is multi-method almost by necessity.
+- The **contested-construct measurement paper** (@sec-sw-contested-measurement)
+  measures something that parties dispute, such as self-preferencing by a platform.
+- The **decision-support paper** (@sec-sw-decision-support) feeds estimated response
+  functions into an optimization and tells a firm what to do. This is prescriptive,
+  which is different from normative in the welfare sense.
+- The **model-then-test paper** (@sec-sw-model-then-test) writes a formal behavioral
+  model and designs experiments to discriminate between its forces.
+- The **multi-method effect, mechanism and boundary paper** (@sec-sw-emb-multimethod)
+  establishes one effect with archival, survey and experimental data.
+
+## Data and Measurement {#sec-jt-data}
+
+**Journals.** The sample is the union of the UTD24 and the 2016 FT50 (51 journals),
+plus the three journals the *Financial Times* added when it revised the list in April
+2026 (*Academy of Management Annals*, *American Sociological Review* and *Psychological
+Science*). Fields follow the usual departmental assignment, with *Management Science*
+treated as multidisciplinary and *Harvard Business Review* and *MIT Sloan Management
+Review* as practitioner outlets, which are excluded from the type analysis.
+
+**Articles.** Metadata come from OpenAlex, restricted to works typed as articles,
+2000 to 2026, `r format(n_all, big.mark = ",")` research articles after removing
+editorials, errata, book reviews and similar items. Abstracts come from OpenAlex and,
+where it lacks one, from Crossref and Semantic Scholar. `r format(n_abs, big.mark = ",")`
+research articles have an abstract the classifier can read.
+
+**Coverage rule.** A journal-year enters the type shares only if at least half of its
+research articles have an abstract and there are at least ten. This matters. OpenAlex
+lacks most abstracts for several Elsevier and Springer journals (*Journal of Financial
+Economics*, *Journal of Accounting and Economics*, *Accounting, Organizations and
+Society*, *Organizational Behavior and Human Decision Processes*, *Journal of Business
+Venturing*, *Research Policy*), and for *Marketing Science* after 2018. Those
+journal-years are listed in `data/journal-taste/excluded_journal_years.csv`. When a
+journal drops out, a field's raw share can move for reasons that have nothing to do
+with taste, so the chapter reports three versions where it matters: raw shares, shares
+for a balanced panel of journals that pass the rule in at least 20 of the 26 years, and
+trend slopes estimated with journal fixed effects, which compare each journal with
+itself.
+
+**Classifier.** Each type is a set of regular-expression cues in
+`data-raw/journal-taste/taxonomy.py` (for example, "difference-in-differences",
+"randomly assigned", "we develop a game-theoretic model", "semi-structured
+interviews"), plus a few rules. "Studies 1 to 4" with no archival or survey data counts
+as a lab-experiment package. Generic empirical phrases ("we find that", "regression")
+count as archival only when no other design is named. A model fitted to the authors'
+own experimental data is not counted as a separate observational design. The approach
+follows the text-mining method of @currie2020mining, who track econometric terms in
+NBER working papers, and earlier hand-coded histories of fields: @hamermesh2013sixdecades
+and @angrist2017evolves for economics, @colquitt2007trends for the *Academy of
+Management Journal*, @orlikowski1991studying for information systems, and
+@oler2010characterizing for accounting.
+
+### How Good Is the Classifier? {#sec-jt-validation}
+
+A stratified random sample of `r sum(val$n_coded[val$split == "all" & val$type == "archival"])`
+abstracts (equal numbers per field and period, seed 20261210) was coded from a written
+codebook (`data-raw/journal-taste/validation/CODEBOOK.md`) by language-model coders who
+read each abstract and never saw the classifier's output. A second, independent coder
+built on a different model recoded one quarter of the sample. Model coders are not a
+substitute for expert human coders, and a human recode of a subsample is the obvious
+next check. Their codes are a consistent reference that applies the codebook more
+carefully than a dictionary can. Agreement between coders was high for the design types (Cohen's
+kappa between `r formatC(min(rel$kappa[rel$type %in% c("analytical","archival","lab_experiment","quasi_experiment","survey","qualitative","optimization")]), digits = 2, format = "f")`
+and `r formatC(max(rel$kappa[rel$type %in% c("analytical","archival","lab_experiment","quasi_experiment","survey","qualitative","optimization")]), digits = 2, format = "f")`)
+and zero for "new phenomenon", which coders could not agree on from abstracts. That
+type is therefore not used for any trend claim.
+
+The dictionary was revised once, using half of the coded sample (the development set).
+@tbl-jt-validation reports its accuracy on the other half, which played no part in the
+revision.
+
+```{r}
+#| label: tbl-jt-validation
+#| tbl-cap: "Classifier accuracy on the held-out half of the coded sample. Gold share is the share of papers the coders assigned the type, dictionary share the share the classifier assigned. Precision is the share of classifier tags that coders confirm, recall the share of coded papers the classifier finds."
+keep <- c("lab_experiment", "field_experiment", "quasi_experiment", "structural", "archival", "survey",
+          "qualitative", "analytical", "optimization", "conceptual", "review", "ml_computational", "prescriptive", "methods")
+v <- val[val$split == "test" & val$type %in% keep, ]
+v <- v[match(keep, v$type), ]
+knitr::kable(data.frame(Type = gsub("_", " ", v$type), `Gold share` = pct(v$gold_prev, 1),
+                        `Dictionary share` = pct(v$dict_prev, 1), Precision = formatC(v$precision, 2, format = "f"),
+                        Recall = formatC(v$recall, 2, format = "f"), F1 = formatC(as.numeric(v$f1), 2, format = "f"),
+                        check.names = FALSE), align = "lrrrrr")
+```
+
+Three things follow. First, the classifier is reliable for lab experiments, field
+experiments, quasi-experiments and optimization (F1 of
+`r formatC(as.numeric(vt("lab_experiment","f1")), 2, format = "f")`,
+`r formatC(as.numeric(vt("field_experiment","f1")), 2, format = "f")`,
+`r formatC(as.numeric(vt("quasi_experiment","f1")), 2, format = "f")` and
+`r formatC(as.numeric(vt("optimization","f1")), 2, format = "f")`). Second, it
+undercounts archival papers: coders found archival evidence in
+`r pct(vt("archival","gold_prev"))` of abstracts and the classifier in
+`r pct(vt("archival","dict_prev"))`, because many finance and accounting abstracts
+describe their data only by implication. Archival levels in this chapter are lower
+bounds. Third, conceptual, review and methods papers are hard to identify from
+abstracts, and the classifier's levels for them should be read as rough. A correction
+for misclassification using these error rates (the Rogan and Gladen estimator) moves
+levels but, for the types with usable accuracy, does not reverse the sign of any change
+reported below. The corrected shares are in `field_period_types.csv`.
+
+## What Changed, Field by Field {#sec-jt-fields}
+
+@fig-jt-heat shows where each design lives today, and @fig-jt-change how the mix moved
+over the last decade.
+
+```{r}
+#| label: fig-jt-heat
+#| fig-cap: "Share of research articles of each design type, 2020 to 2024, by field (journal-years that pass the coverage rule). Types are not exclusive, so a row can sum to more than 100%. Source: OpenAlex abstracts, dictionary classifier."
+#| fig-width: 10
+#| fig-height: 5.5
+ty <- c("lab_experiment", "field_experiment", "quasi_experiment", "structural", "archival", "survey",
+        "qualitative", "analytical", "optimization", "conceptual", "review", "ml_computational", "multi_method")
+lab <- c(lab_experiment = "Lab exp.", field_experiment = "Field exp.", quasi_experiment = "Quasi-exp.",
+         structural = "Structural", archival = "Archival", survey = "Survey", qualitative = "Qualitative",
+         analytical = "Analytical", optimization = "Optimization", conceptual = "Conceptual", review = "Review",
+         ml_computational = "ML / text", multi_method = "Multi-method")
+h <- fp[fp$period == "2020-24" & fp$type %in% ty, ]
+h$type <- factor(lab[h$type], levels = lab)
+h$field <- factor(h$field, levels = rev(sort(unique(h$field))))
+ggplot(h, aes(type, field, fill = share)) +
+  geom_tile(colour = "white") +
+  geom_text(aes(label = round(100 * share)), size = 3) +
+  scale_fill_gradient(low = "#F4F7FA", high = "#2C6E8F", labels = function(x) paste0(100 * x, "%"), name = "Share") +
+  labs(x = NULL, y = NULL) +
+  theme_minimal(base_size = 11) +
+  theme(axis.text.x = element_text(angle = 40, hjust = 1), panel.grid = element_blank())
+```
+
+```{r}
+#| label: fig-jt-change
+#| fig-cap: "Change in share, 2010 to 2014 versus 2020 to 2024, in percentage points. Filled cells have a within-journal trend (quasibinomial regression of the yearly share on year with journal fixed effects, 2010 to 2025) with |t| > 2, so the change is not an artifact of journals entering or leaving the sample. Hollow cells do not."
+#| fig-width: 10
+#| fig-height: 5.5
+s2 <- sl[sl$type %in% ty & !is.na(sl$pp_change), ]
+s2$type <- factor(lab[s2$type], levels = lab)
+s2$field <- factor(s2$field, levels = rev(sort(unique(s2$field))))
+s2$sig <- abs(s2$t) > 2
+ggplot(s2, aes(type, field)) +
+  geom_tile(aes(fill = ifelse(sig, pp_change, NA)), colour = "grey85") +
+  geom_text(aes(label = sprintf("%+.0f", pp_change)), size = 3) +
+  scale_fill_gradient2(low = "#B5543C", mid = "white", high = "#2C6E8F", midpoint = 0, na.value = "white",
+                       name = "Change (pp)") +
+  labs(x = NULL, y = NULL) +
+  theme_minimal(base_size = 11) +
+  theme(axis.text.x = element_text(angle = 40, hjust = 1), panel.grid = element_blank())
+```
+
+Five patterns hold across most fields.
+
+**1. The credibility turn reached every observational field.** Quasi-experimental
+designs went from rare to routine wherever archival data dominate. In finance they rose
+from `r pct(sh("Finance","quasi_experiment","2000-04"), 1)` of abstracts in 2000 to 2004
+to `r pct(sh("Finance","quasi_experiment","2020-24"), 1)` in 2020 to 2024, in accounting
+from `r pct(sh("Accounting","quasi_experiment","2000-04"), 1)` to
+`r pct(sh("Accounting","quasi_experiment","2020-24"), 1)`, in economics from
+`r pct(sh("Economics","quasi_experiment","2000-04"), 1)` to
+`r pct(sh("Economics","quasi_experiment","2020-24"), 1)`, and in marketing from
+`r pct(sh("Marketing","quasi_experiment","2000-04"), 1)` to
+`r pct(sh("Marketing","quasi_experiment","2020-24"), 1)`. Because the classifier finds
+quasi-experiments with high precision and misses some, these are, if anything, lower
+bounds. The timing matches the "credibility revolution" that @angrist2010credibility
+describe for economics, which spread to the business fields with a lag of about a
+decade (@sec-credibility).
+
+**2. Field experiments grew from almost nothing.** In marketing the share went from
+`r pct(sh("Marketing","field_experiment","2000-04"), 1)` to
+`r pct(sh("Marketing","field_experiment","2020-24"), 1)`, in information systems from
+`r pct(sh("Information Systems","field_experiment","2000-04"), 1)` to
+`r pct(sh("Information Systems","field_experiment","2020-24"), 1)`, and in economics
+from `r pct(sh("Economics","field_experiment","2000-04"), 1)` to
+`r pct(sh("Economics","field_experiment","2020-24"), 1)`. Platform A/B tests and
+partnerships with firms are the main source. Finance and accounting remain near zero,
+since randomizing a firm's disclosure or capital structure is rarely possible.
+
+**3. Machine learning and text methods became a tool, everywhere at once.** Mentions of
+machine learning, text analysis, LLMs or computer vision as a method were at or below
+about 1% of abstracts in every field in 2000 to 2004. In 2020 to 2024 they were
+`r pct(sh("Information Systems","ml_computational","2020-24"), 1)` in information systems,
+`r pct(sh("Operations","ml_computational","2020-24"), 1)` in operations and
+`r pct(sh("Marketing","ml_computational","2020-24"), 1)` in marketing. This is the
+fastest-rising feature in the data, and it rises in fields with very different design
+traditions, which suggests a common cause (cheap computation and new data) rather
+than a fashion that started in one field.
+
+**4. Multi-method papers became more common.** The share of papers using designs from
+two or more families rose in marketing from `r pct(sh("Marketing","multi_method","2000-04"), 1)`
+to `r pct(sh("Marketing","multi_method","2020-24"), 1)`, in management from
+`r pct(sh("Management","multi_method","2000-04"), 1)` to
+`r pct(sh("Management","multi_method","2020-24"), 1)`, and in operations from
+`r pct(sh("Operations","multi_method","2000-04"), 1)` to
+`r pct(sh("Operations","multi_method","2020-24"), 1)`. The most common pairings are an
+experiment with archival or field data (a lab study that explains a pattern in
+transaction data) and an analytical or optimization model with an empirical
+calibration.
+
+**5. Pure theory held its ground in its home fields and declined elsewhere.**
+Analytical papers are a stable core of economics (about
+`r pct(sh("Economics","analytical","2020-24"))` of abstracts in 2020 to 2024) and of
+operations, where optimization papers are `r pct(sh("Operations","optimization","2020-24"))`.
+In finance the analytical share fell from `r pct(sh("Finance","analytical","2000-04"), 1)`
+to `r pct(sh("Finance","analytical","2020-24"), 1)`. Marketing shows how easily a
+composition change can pass for a change in taste. The raw marketing share fell from
+`r pct(sh("Marketing","analytical","2000-04"), 1)` to
+`r pct(sh("Marketing","analytical","2020-24"), 1)`, but almost all of that drop comes
+from *Marketing Science* leaving the data after 2018 (@sec-jt-data). Within the four
+marketing journals observed throughout, the analytical share was
+`r pct(shb("Marketing","analytical","2000-04"), 1)` in 2000 to 2004 and
+`r pct(shb("Marketing","analytical","2020-24"), 1)` in 2020 to 2024. Conceptual papers in marketing have
+stayed a small share across the whole period, which is consistent with the decline
+@yadav2010decline documented for 1978 to 2007 and with the case for conceptual work in
+@macinnis2011framework, though the classifier's weak recall for conceptual papers makes
+the level uncertain.
+
+### Marketing in Detail {#sec-jt-marketing}
+
+Marketing is the field where the composition problem bites hardest. *Marketing
+Science* drops out of the type data after 2018 because OpenAlex stopped carrying its
+abstracts, and *JAMS* never passes the coverage rule, so the raw marketing shares tilt
+toward the behavioral journals in recent years. @fig-jt-mkt therefore uses the balanced
+panel (`r mk_bal`), which holds the set of journals fixed.
+
+```{r}
+#| label: fig-jt-mkt
+#| fig-cap: "Design mix in the balanced panel of marketing journals, by period. Same journals in every period. 2025-26 is a partial period."
+#| fig-width: 9
+#| fig-height: 5
+mt <- c("lab_experiment", "field_experiment", "quasi_experiment", "archival", "survey", "qualitative",
+        "analytical", "conceptual", "ml_computational", "multi_method")
+m <- fpb[fpb$field == "Marketing" & fpb$type %in% mt, ]
+m$type <- factor(lab[m$type], levels = lab[mt])
+ggplot(m, aes(period, share, group = 1)) +
+  geom_line(linewidth = 0.8, colour = "#2C6E8F") + geom_point(size = 1.8, colour = "#2C6E8F") +
+  facet_wrap(~ type, ncol = 5, scales = "free_y") +
+  scale_y_continuous(labels = function(x) paste0(round(100 * x), "%")) +
+  labs(x = NULL, y = "Share of articles") +
+  theme_minimal(base_size = 11) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1), panel.grid.minor = element_blank())
+```
+
+Within the same journals, the lab-experiment share rose from
+`r pct(shb("Marketing","lab_experiment","2000-04"))` in 2000 to 2004 to
+`r pct(shb("Marketing","lab_experiment","2020-24"))` in 2020 to 2024, and experimental
+papers got longer: the mean number of studies reported in an experimental abstract went
+from `r formatC(stv("Marketing","2000-04","mean_n_studies_lab"), 1, format = "f")` to
+`r formatC(stv("Marketing","2020-24","mean_n_studies_lab"), 1, format = "f")`. Field
+experiments and quasi-experiments rose from a low base, and survey research fell. The
+picture is of a field that sorted its evidence into two camps (behavioral experiments
+and causal designs on observational or platform data) and then increasingly required
+papers to combine them. @sec-sw-top4 discusses what each top-4 journal now expects.
+
+## How Papers Are Written Now {#sec-jt-writing}
+
+The type mix is one face of taste. The other is the shape of the paper. @tbl-jt-style
+compares 2000 to 2004 with 2020 to 2024 on measures that can be counted from metadata
+and abstracts.
+
+```{r}
+#| label: tbl-jt-style
+#| tbl-cap: "Production and writing measures by field, 2000 to 2004 versus 2020 to 2024. Authors, solo share, references and pages are from OpenAlex metadata (pages from first and last page). Shares of abstracts using first person (we, our), causal language (cause, effect of, impact of), mechanism language (mechanism, mediation, underlying process) and managerial language (managers, managerial, practitioners, policy makers)."
+fl <- c("Accounting", "Economics", "Finance", "Information Systems", "Management", "Marketing", "Operations", "Psychology")
+rows <- do.call(rbind, lapply(fl, function(f) {
+  a <- st[st$field == f & st$period == "2000-04", ]; b <- st[st$field == f & st$period == "2020-24", ]
+  arrow <- function(x, y, d = 1) paste0(formatC(x, d, format = "f"), " → ", formatC(y, d, format = "f"))
+  ap <- function(x, y) paste0(pct(x), " → ", pct(y))
+  data.frame(Field = f, Authors = arrow(a$mean_authors, b$mean_authors), `Solo-authored` = ap(a$solo_share, b$solo_share),
+             References = arrow(a$mean_refs, b$mean_refs, 0), `First person` = ap(a$share_we_first_person, b$share_we_first_person),
+             Causal = ap(a$share_causal_language, b$share_causal_language), Mechanism = ap(a$share_mechanism, b$share_mechanism),
+             Managerial = ap(a$share_managerial, b$share_managerial), check.names = FALSE)
+}))
+knitr::kable(rows, align = "lrrrrrrr")
+```
+
+Four changes are common to almost every field, and each has a known cause.
+
+- **Teams grew and solo papers nearly disappeared.** In marketing the mean team went
+  from `r formatC(stv("Marketing","2000-04","mean_authors"), 1, format = "f")` to
+  `r formatC(stv("Marketing","2020-24","mean_authors"), 1, format = "f")` authors and the
+  solo-authored share from `r pct(stv("Marketing","2000-04","solo_share"))` to
+  `r pct(stv("Marketing","2020-24","solo_share"))`. Multi-method papers need several
+  kinds of skill, and field experiments and proprietary data need partners. A
+  job-market paper written alone is now an outlier in most fields.
+- **Reference lists grew by more than half** in most fields, consistent with
+  longer papers, larger literatures and reviewers who ask authors to position against
+  more work. @ellison2002slowdown linked the same lengthening in economics to slower,
+  more demanding review.
+- **Abstracts speak in the first person and about mechanisms.** "We show" replaced
+  "this paper shows". Mechanism and moderation language (mediation, underlying process,
+  boundary conditions) rose in most fields, which matches the effect, mechanism and
+  boundary structure that @sec-sw-emb describes as the default for behavioral papers
+  and that has spread to observational work.
+- **Managerial language rose, most of all in operations.** The share of abstracts that
+  mention managers, practitioners or policy makers rose in marketing from
+  `r pct(stv("Marketing","2000-04","share_managerial"))` to
+  `r pct(stv("Marketing","2020-24","share_managerial"))` and in operations from
+  `r pct(stv("Operations","2000-04","share_managerial"))` to
+  `r pct(stv("Operations","2020-24","share_managerial"))`, in line with a decade of
+  editorials asking for relevance (@sec-fd-journals). It fell slightly in finance, where
+  the implied audience is investors and regulators rather than managers.
+
+## Journal Profiles, 2020 to 2026 {#sec-jt-journals}
+
+Field averages hide large differences between journals in the same field. @tbl-jt-journals
+gives the recent design profile of each journal that passes the coverage rule. Use it
+to check whether a target journal publishes papers built like yours. A paper whose
+design appears in under 5% of a journal's recent articles is not excluded, but it
+starts with a question to answer about fit.
+
+```{r}
+#| label: tbl-jt-journals
+#| tbl-cap: "Design profile by journal, research articles 2020 to 2026 with abstracts (journal-years that pass the coverage rule). Percent of articles; types are not exclusive."
+cols <- c("lab_experiment", "field_experiment", "quasi_experiment", "archival", "survey", "qualitative",
+          "analytical", "optimization", "conceptual", "ml_computational", "multi_method")
+w <- reshape(jr[jr$type %in% cols, c("journal", "field", "type", "share")], idvar = c("journal", "field"),
+             timevar = "type", direction = "wide")
+names(w) <- sub("share\\.", "", names(w))
+nn <- aggregate(n ~ journal, jr[jr$type == "archival", ], sum)
+w <- merge(w, nn, by = "journal")
+w <- w[order(w$field, w$journal), c("field", "journal", "n", cols)]
+w[cols] <- lapply(w[cols], function(x) round(100 * x))
+names(w) <- c("Field", "Journal", "N", unname(lab[cols]))
+knitr::kable(w, row.names = FALSE)
+```
+
+## Do Editors Move the Mix? {#sec-jt-editors}
+
+Editors decide what gets published, so it is natural to expect a new editor-in-chief to
+shift a journal's taste. There is evidence that editors matter for *who* gets
+published: @brogaard2014networks use editor rotations to show that authors connected to
+an editor publish more in that editor's journal, and those papers are cited more, which
+suggests editors use their networks to find good work. @carddellavigna2020editors find
+that editors' decisions at four economics journals track referees' recommendations
+closely and are broadly consistent with maximizing expected citations, although papers
+by prominent authors are accepted less often than their later citations would
+justify. Both papers are about selection among submitted papers, not about the
+mix of designs.
+
+To test whether editors change the design mix, the analysis uses
+`r nrow(unique(ede[, c("journal","editor")]))` editor-in-chief transitions at
+`r length(unique(ede$journal))` journals whose type data pass the coverage rule around
+the transition, drawn from documented terms at *JM*, *JMR*, *JCR*, *Marketing Science*,
+*JCP*, *JAMS*, *Management Science*, *ISR*, *MISQ*, *AMJ*, *Journal of Finance* and *The
+Accounting Review*. The terms are recorded in `data-raw/journal-taste/editors.csv` with their
+sources. For each journal and year it computes the change in each type's share from the
+three years up to that year to the three years after it, subtracts the average change
+at other journals in the same field over the same window, and compares transition years
+with all other years at the same journal. Most of these journals change editor every
+three years, so there are no long quiet periods to use as a control. Comparing
+transition years with other years is the cleanest test available.
+
+```{r}
+#| label: tbl-jt-editors
+#| tbl-cap: "Mean absolute field-adjusted change in type share (percentage points) around editor transitions and around other years at the same journals, with a permutation p-value (2,000 permutations of the transition label within journal and type)."
+e <- edp[order(-edp$diff_pp), ]
+knitr::kable(data.frame(Type = gsub("_", " ", e$type), `Transition years` = formatC(e$mean_abs_transition_pp, 1, format = "f"),
+                        `Other years` = formatC(e$mean_abs_other_pp, 1, format = "f"),
+                        Difference = formatC(e$diff_pp, 2, format = "f"), `p (permutation)` = formatC(e$p_perm, 2, format = "f"),
+                        check.names = FALSE), align = "lrrrr")
+```
+
+The answer is no, at this level of detail. The type mix does not move more around
+editor transitions than in other years: the largest difference is
+`r formatC(max(edp$diff_pp), 1, format = "f")` percentage points and no permutation
+p-value is below `r formatC(min(edp$p_perm), 2, format = "f")`. Three readings are
+consistent with this null, and they have different implications.
+
+1. **Taste in designs is set by the field, not the editor.** Editors are drawn from
+   the same community and rely on referees from it, so a journal's design mix tracks
+   the field's. This fits the strong cross-field common trends in @fig-jt-change.
+2. **Editors act on topics, not designs.** Special issues and calls for papers move
+   topics (@sec-fd-journals), and a design shift would show up only if a new topic
+   requires a new design.
+3. **The test lacks power for small shifts.** The typical field-adjusted change in a
+   journal's share over a six-year window is between
+   `r formatC(min(edp$mean_abs_other_pp), 1, format = "f")` and
+   `r formatC(max(edp$mean_abs_other_pp), 1, format = "f")` percentage points even
+   without a transition, and with
+   `r edp$n_transition_cells[1]` transitions a shift of one or two points at a single
+   journal would not be detected. A new editor who raised a journal's field-experiment
+   share from 5% to 7% would not show up here.
+
+The practical lesson for a student is that an editor's stated taste (in an inaugural
+editorial, for example) is a better guide to topics and framing than to what kind of
+evidence will be accepted. The kind of evidence is a field norm that changes slowly
+and across journals at once.
+
+## The Current Paradigms {#sec-jt-paradigms}
+
+Putting the field results together gives a short description of what each field's
+journals reward in the mid-2020s. "Paradigm" is used here in the loose sense of
+@sec-fd-concepts, a dominant model of what a good paper looks like, not in Kuhn's
+strict sense [@kuhn1962structure].
+
+- **Marketing.** Two design camps (multi-study lab experiments and causal designs on
+  field or platform data) with growing pressure to combine them, plus machine learning
+  as a measurement tool. Pure analytical and conceptual papers are a small share.
+- **Finance and accounting.** Archival data with an identification strategy. A
+  quasi-experiment is close to a requirement for a causal claim. Theory papers remain
+  a steady minority in finance.
+- **Economics.** A stable split between theory and empirics, with experiments (field
+  and lab) and structural estimation both growing.
+- **Information systems.** The most mixed field: archival, experimental, survey,
+  qualitative and design-science work coexist, and ML methods are more common than
+  anywhere else.
+- **Operations.** Optimization and analytical models remain the core, with a growing
+  empirical and data-driven wing (quasi-experiments, ML).
+- **Management.** Archival strategy research, survey-based OB and HR research, and a
+  large qualitative and conceptual tradition. Lab experiments have grown in OB.
+
+## What Comes Next: Forecasts That Can Fail {#sec-jt-forecast}
+
+A forecast is useful only if its accuracy can be checked, so the method was tested
+before it was used. For every field and type, a trend model (a logit-linear trend in
+the yearly share, fitted on ten years) was asked to predict the share five years later,
+from every starting year between 2012 and 2020, and compared with a naive forecast
+that the share stays at its average of the last three years.
+
+The trend model lost. Its mean absolute error was `r bt("ALL","mae_trend")` percentage
+points against `r bt("ALL","mae_naive")` for the naive forecast, and it beat the naive
+forecast in fewer than half of the `r bt("ALL","cases")` tests. A damped forecast that
+moves halfway from the naive value toward the trend did better than the trend
+(`r bt("ALL","mae_damped")` points) but still not better than naive. The lesson
+generalizes beyond this chapter: design shares in journals move slowly and
+irregularly, and extrapolating a recent rise overshoots. The fastest-rising types
+(machine learning, quasi-experiments) are the ones where extrapolation fails worst.
+
+The forecasts below therefore start from the naive value and move halfway toward the
+trend. The 80% ranges come from the back-test itself: they are the naive forecast's
+80th-percentile five-year error for that type, so in the back-test about four in five
+outcomes fell inside a range of that width.
+
+```{r}
+#| label: tbl-jt-forecast
+#| tbl-cap: "Forecast shares for 2030 with 80% ranges, selected fields and types. Baseline is the 2023 to 2025 share. These forecasts are registered in data/journal-taste/predictions_registered_2026.csv and will be scored against the 2028 to 2030 shares."
+sel <- f30[f30$field %in% c("Marketing", "Management", "Finance", "Accounting", "Information Systems", "Operations") &
+           f30$type %in% c("lab_experiment", "field_experiment", "quasi_experiment", "qualitative", "ml_computational", "multi_method"), ]
+sel <- sel[order(sel$field, sel$type), ]
+knitr::kable(data.frame(Field = sel$field, Type = unname(lab[sel$type]), `2023-25` = pct(sel$share_2023_25, 1),
+                        `2030 forecast` = pct(sel$damped_2030, 1),
+                        `80% range` = paste0(pct(sel$lo80, 1), " to ", pct(sel$hi80, 1)), check.names = FALSE),
+             row.names = FALSE, align = "llrrr")
+```
+
+From these and from the patterns above, here are predictions specific enough to be
+wrong, each with the evidence it rests on.
+
+1. **Machine learning and text methods will keep rising in every field, but more
+   slowly than their 2015 to 2025 trend implies.** In marketing the forecast is
+   `r pct(fc("Marketing","ml_computational","damped_2030"), 0)` in 2030 (range
+   `r pct(fc("Marketing","ml_computational","lo80"))` to
+   `r pct(fc("Marketing","ml_computational","hi80"))`). This prediction fails if the
+   marketing share in 2028 to 2030 falls outside that range. One reason to expect
+   slowing is the pattern in @sec-fd-bibliometrics: once a method becomes standard,
+   authors stop advertising it in the abstract.
+2. **Field experiments in marketing and information systems will grow, and finance
+   will stay near zero.** Marketing: `r pct(fc("Marketing","field_experiment","damped_2030"), 1)`
+   (`r pct(fc("Marketing","field_experiment","lo80"), 1)` to
+   `r pct(fc("Marketing","field_experiment","hi80"), 1)`). Finance stays below
+   `r pct(fc("Finance","field_experiment","hi80"), 0)`.
+3. **Quasi-experimental designs in finance and accounting will grow more slowly than in
+   the last decade.** Finance: `r pct(fc("Finance","quasi_experiment","damped_2030"), 1)`
+   (`r pct(fc("Finance","quasi_experiment","lo80"), 1)` to
+   `r pct(fc("Finance","quasi_experiment","hi80"), 1)`). Once a design is the norm,
+   its share is bounded by the questions it can answer, and the literature on problems
+   with staggered difference-in-differences [@goodmanbacon2021differencdifferenc;
+   @callaway2021did] raises the cost of the most common version.
+4. **Multi-method papers will keep gaining in marketing, management and operations.**
+   Marketing: `r pct(fc("Marketing","multi_method","damped_2030"), 0)`
+   (`r pct(fc("Marketing","multi_method","lo80"))` to
+   `r pct(fc("Marketing","multi_method","hi80"))`).
+5. **No editor transition will produce a design shift that stands out from ordinary
+   year-to-year variation.** This repeats the null in @sec-jt-editors as a prediction.
+   It fails if, in the transitions of 2026 to 2028, the field-adjusted change at
+   transitions exceeds that in other years with a permutation p-value below 0.05 for
+   any type.
+6. **The two-camp structure of marketing will persist.** The lab-experiment share in
+   the balanced marketing panel will stay within
+   `r pct(fc("Marketing","lab_experiment","lo80"))` to
+   `r pct(fc("Marketing","lab_experiment","hi80"))` through 2030, and the archival share
+   within `r pct(fc("Marketing","archival","lo80"))` to
+   `r pct(fc("Marketing","archival","hi80"))`. A drop of lab experiments below that range
+   would signal that the replication debate (@sec-credibility) has changed what
+   behavioral papers need to show.
+
+Two other changes are plausible, but the data cannot forecast them, because they have
+not yet appeared in abstracts. Generative AI may lower the cost of producing text and
+code. That would raise the premium on designs that are costly to fake, such as field
+experiments with partners, preregistered studies and proprietary data. And the April
+2026 FT50 revision, which dropped *Human Relations*, *Journal of Business Ethics* and
+*Organization Studies* and added *AMAnnals*, *ASR* and *Psychological Science*, shifts
+list-based incentives toward review papers, sociology and psychology. Whether that
+changes what management scholars write will be visible in the next update.
+
+## How to Read Taste {#sec-jt-reading}
+
+For a PhD student choosing a project or a journal, the data suggest a few habits.
+
+- **Read the journal, not the editorial.** @tbl-jt-journals tells you what a journal
+  publishes. An inaugural editorial tells you what the editor hopes to publish, which
+  is more useful for framing and topic than for design.
+- **Trust slow trends, distrust recent surges.** The back-test shows that the safest
+  forecast of next year's mix is this year's mix. A design that surged in the last two
+  years (ML in 2023, for example) may be closer to its plateau than it looks.
+- **Expect to combine.** In marketing, management and operations, a paper built on one
+  design faces more competition from papers built on two each year. Plan the second
+  study early, and choose it to close the gap a referee would press
+  (@sec-sw-emb-multimethod).
+- **Write the abstract for the classifier in the reader's head.** Abstracts now name
+  the design, the mechanism and the boundary. An abstract that does not say how the
+  evidence was produced was the most common reason the validation coders could not code a paper.
+- **Ask whether the design is common in the target journal, not in the field.**
+  *Marketing Science* and *JCR* both publish marketing, but almost no paper fits both.
+
+## Updating the Analysis Every Year {#sec-jt-update}
+
+The analysis is built to be rerun each December. All scripts are in
+`data-raw/journal-taste/`, use only the Python standard library and R's
+`data.table`, and need no API keys.
+
+1. `python 01_pull_openalex.py` refreshes the article metadata (about 55 journals,
+   within OpenAlex's free daily allowance over two days). Delete the journal's cache
+   file to force a refresh.
+2. `python 02_backfill_abstracts.py` fills missing abstracts from Crossref and Semantic
+   Scholar.
+3. `python 03_build.py` classifies every article and writes the journal-year tables.
+4. `python 04_validation_sample.py draw` and `score` revalidate the classifier on a
+   fresh sample if the dictionary changes. Keep the 2026 sample as a fixed benchmark
+   so that changes in accuracy are visible.
+5. `Rscript 05_analysis.R` writes every table and figure input in
+   `data/journal-taste/`.
+
+Each year, also do three things by hand. Update `editors.csv` with new
+editor-in-chief terms and sources. Check whether the FT50 or UTD24 lists changed. And
+score the registered predictions in `predictions_registered_2026.csv`: record which
+fell inside their ranges, which did not, and what was learned. A forecast record that
+is never scored teaches nothing, and one that is scored every year is a small research
+program in itself, in the spirit of @carddellavigna2013ninefacts and
+@angrist2017evolves.
+
+## Key Takeaways {#sec-jt-takeaways}
+
+- "Empirical", "causal" and "descriptive" are not paper types. Designs (lab, field,
+  quasi-experimental, structural, archival, survey, qualitative, analytical,
+  optimization, conceptual) are the building blocks, and claims and genres are built
+  from them.
+- Since 2000, every business field moved toward causal designs, machine-learning tools
+  and multi-method papers. Quasi-experiments rose most in finance, accounting and
+  economics, field experiments in marketing and information systems.
+- Papers got longer and more collaborative everywhere: bigger teams, far fewer solo
+  papers, longer reference lists, and abstracts that state mechanisms.
+- Editor-in-chief transitions do not detectably move a journal's design mix. Design
+  norms are set across the field.
+- Trend extrapolation forecasts journal taste worse than "no change". The forecasts
+  here are damped, carry ranges calibrated on past errors, and are registered so they
+  can be scored.
+- The measures come from a validated but imperfect classifier. Experiments and
+  quasi-experiments are measured well, archival and conceptual work less well, and
+  "new phenomenon" not at all.
