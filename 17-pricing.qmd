@@ -1095,6 +1095,44 @@ establishes that in bandit pricing the statistical problem *is* the decision pro
 @cai2026doubly supplies the structure—low rank—that makes the estimation, and hence the
 pricing, learnable when both sides of the interaction are high-dimensional.
 
+Both papers score an algorithm by regret, which charges the firm for every suboptimal
+price it posts while learning. Often the firm's problem is different. It runs a pricing
+test for a limited time, picks a price list, and then lives with it. What matters is the
+quality of the final choice and the number of observations needed to reach it.
+@sun2026pureexploration study this **pure-exploration** version of the demand-learning
+problem for many products at once. Each candidate is a full price vector, demand may
+interact across products in general ways, and a price is admissible only if the expected
+resource use it induces is feasible. The goal is to identify, with a prescribed
+confidence level, a feasible price whose expected revenue is within a tolerance
+$\varepsilon$ of the best feasible candidate.
+
+Their algorithm works in rounds. It approximates the high-dimensional demand system with
+a low-dimensional representation, allocates experiments across the prices still in
+contention, and eliminates prices using confidence bounds that cover both sampling error
+and the error from the approximation. If the best feasible candidate has a safety margin
+$\gamma > 0$ on its resource constraints, and design complexity grows at most linearly in
+the embedding dimension, the leading term in the required sample is, up to logarithmic
+factors,
+
+$$
+n \;\propto\; \frac{d_{\text{eff}}}{\min(\varepsilon, \gamma)^2},
+$$ {#eq-pure-exploration-pricing}
+
+where $d_{\text{eff}}$ is the effective dimension of the demand representation in the
+final round. A matching lower bound on a subclass of problems shows that neither the
+linear dependence on dimension nor the inverse-square dependence can be avoided. (The
+notation in @eq-pure-exploration-pricing is ours.)
+
+The formula is a planning tool. Halving the revenue tolerance quadruples the sample, as
+in any test of means. The less familiar part is $\gamma$. When capacity is tight, the
+experiment must be large enough to show that a price is feasible, and asking for less
+revenue precision does not help once $\gamma < \varepsilon$. The cost also scales with the
+dimension of the demand approximation rather than with the number of products, which is
+the same reason the low-rank structure of @cai2026doubly pays. Choose the objective
+before the algorithm: use regret when the test itself is a large share of the selling
+season, and pure exploration when a short test sets prices for a long one. (Only the
+published abstract was consulted when this passage was written.)
+
 ### Personalized Pricing and the Value of Data
 
 Personalized pricing conditions the offer on individual data—browsing history, device,
